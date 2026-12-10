@@ -32,6 +32,7 @@ h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant
 
 <style>
 .top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.logo{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);flex:none}
 .brand{font:700 20px/1 var(--display);letter-spacing:-.01em;margin-right:auto}
 .brand i{font-style:normal;color:var(--pa)}
 .sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
@@ -40,7 +41,7 @@ h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant
 .ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600}
 </style>
 <header class="top">
-  <div class="brand">Household<i>.</i>tab</div>
+  <img class="logo" src="logo.png" alt="" width="32" height="32"><div class="brand">Household<i>.</i>tab</div>
   <span class="sync" id="sync">Connecting</span>
   <button class="ghost" id="open-settings" type="button" hidden>Household</button>
 </header>
