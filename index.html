@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Household tab</title>
+<meta name="theme-color" content="#12262a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: one-screen phone app. Quiet grey-green paper, one loud dark "balance" slab at the top of Bills.
+   Each person keeps one colour everywhere (A marigold, B teal). Bottom tab bar, bottom sheets for forms. */
+:root{--bg:#ecf0ed;--surface:#fff;--ink:#12262a;--muted:#5b6d70;--line:#d3dbd8;--slab:#12262a;--slab-ink:#f3f6f4;--pa:#d98a00;--pb:#1c8a86;--bad:#b3261e;--warn:#8a5a00;--ok:#1f7448;
+--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d1618;--surface:#172326;--ink:#e9efec;--muted:#98a9a9;--line:#2a3a3d;--slab:#20343a;--slab-ink:#f3f6f4;--pa:#f0a92e;--pb:#4cc0ba;--bad:#ff8a80;--warn:#f0c26a;--ok:#6fd3a0}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d1618;--surface:#172326;--ink:#e9efec;--muted:#98a9a9;--line:#2a3a3d;--slab:#20343a;--slab-ink:#f3f6f4;--pa:#f0a92e;--pb:#4cc0ba;--bad:#ff8a80;--warn:#f0c26a;--ok:#6fd3a0}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--pb);outline-offset:2px}
+[hidden]{display:none!important}
+/* The couple's own photo sits behind everything at half strength; cards stay solid so text stays readable. */
+body::before{content:"";position:fixed;inset:0;background:url(bg.jpg) center/cover no-repeat;opacity:.5;pointer-events:none;z-index:0}
+body>*{position:relative;z-index:1}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font:700 20px/1 var(--display);letter-spacing:-.01em;margin-right:auto}
+.brand i{font-style:normal;color:var(--pa)}
+.sync{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.sync.live::before{background:var(--ok)}
+.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600}
+</style>
+<header class="top">
+  <div class="brand">Household<i>.</i>tab</div>
+  <span class="sync" id="sync">Connecting</span>
+  <button class="ghost" id="open-settings" type="button" hidden>Household</button>
+</header>
+
+<style>
+main{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 28px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.panel h2{font-size:22px}.panel p{margin:0;color:var(--muted)}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+input[type=text],input[type=date],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%;min-width:0}
+textarea{min-height:180px;resize:vertical}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px 16px;font-weight:600}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:none;color:var(--bad);border:1px solid var(--line)}
+.btn.small{padding:8px 12px;font-size:14px}
+.two{display:flex;gap:10px;flex-wrap:wrap}.two>*{flex:1 1 140px}
+</style>
+<main>
+<div class="wrap">
+
+  <!-- Gate: loading, sign-in, first-time setup, who are you -->
+  <section class="panel" id="gate-load">
+    <h2>Opening your tab</h2>
+    <p id="load-msg">Fetching your bills, groceries and notes.</p>
+  </section>
+
+  <section class="panel" id="gate-welcome" hidden>
+    <h2>Welcome</h2>
+    <p>Bills, groceries and notes for the two of you. Start a household, or join the one your partner already made.</p>
+    <button class="btn" type="button" id="start-new">Start a new household</button>
+    <form id="join-form" style="display:flex;flex-direction:column;gap:10px">
+      <label for="join-code">Have an access code?<input type="text" id="join-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label>
+      <button class="btn alt" type="submit">Join with code</button>
+    </form>
+    <p id="join-err" style="color:var(--bad)" hidden></p>
+  </section>
+
+  <form class="panel" id="gate-setup" hidden>
+    <h2>Set up your household</h2>
+    <p>Two names are all it needs. You get an access code to send to your partner afterwards.</p>
+    <label for="su-me">Your name<input type="text" id="su-me" maxlength="24" required autocomplete="off"></label>
+    <label for="su-them">Your partner's name<input type="text" id="su-them" maxlength="24" required autocomplete="off"></label>
+    <label for="su-cur">Currency<select id="su-cur"><option value="EUR">Euro (€)</option><option value="GBP">Pound (£)</option><option value="USD">US dollar ($)</option></select></label>
+    <div class="two"><button class="btn" type="submit">Start tracking</button><button class="btn alt" type="button" id="setup-back">Back</button></div>
+  </form>
+
+  <section class="panel" id="gate-who" hidden>
+    <h2>Which one are you?</h2>
+    <p>This phone will remember your answer.</p>
+    <div class="two"><button class="btn" type="button" id="who-a"></button><button class="btn" type="button" id="who-b"></button></div>
+  </section>
+
+  <!-- BILLS -->
+  <style>
+  .slab{background:var(--slab);color:var(--slab-ink);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:14px}
+  .slab .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+  .slab h2{font-size:17px;font-weight:500;opacity:.9}
+  .big{font:700 46px/1 var(--display);letter-spacing:-.02em}
+  .bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.14)}
+  .bar span{display:block;min-width:0}.bar .a,.dot.a{background:var(--pa)}.bar .b,.dot.b{background:var(--pb)}
+  .legend{display:flex;justify-content:space-between;gap:12px;font-size:13px;flex-wrap:wrap}
+  .legend span{display:flex;align-items:center;gap:6px}.dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .slab .btn{background:var(--slab-ink);color:#12262a;align-self:flex-start}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:12px;padding:8px 8px 8px 14px;min-height:52px}
+  .head h3{font-size:20px}
+  .list{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .list>li+li{border-top:1px solid var(--line)}
+  .empty{color:var(--muted);padding:16px;margin:0;background:var(--surface);border:1px dashed var(--line);border-radius:14px}
+  .bill{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 14px;align-items:start}
+  .bill .main{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .title{font-weight:600;overflow-wrap:anywhere}
+  .meta{font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .amt{font:700 18px/1.3 var(--display)}
+  .chip{font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid var(--line);color:var(--muted)}
+  .chip.warn{color:var(--warn);border-color:currentColor}.chip.bad{color:var(--bad);border-color:currentColor}
+  .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .hist{display:grid;grid-template-columns:52px 1fr auto;gap:2px 10px;padding:11px 14px;align-items:baseline;width:100%;background:none;border:0;text-align:left}
+  .hist .date{font-size:12px;color:var(--muted)}.hist .amt{font-size:16px}
+  .who{display:inline-flex;align-items:center;gap:5px}
+  </style>
+  <section id="tab-bills" hidden>
+    <div class="wrap">
+      <div class="slab">
+        <span class="eyebrow">Running balance</span>
+        <h2 id="bal-line"></h2>
+        <div class="big num" id="bal-amt"></div>
+        <div>
+          <div class="bar" id="bar" role="img" aria-label="Who has paid bills this month"></div>
+          <div class="legend num" id="legend" style="margin-top:8px"></div>
+        </div>
+        <button class="btn small" type="button" id="open-settle">Settle up</button>
+      </div>
+      <div class="head"><h3>To pay</h3><button class="btn small" type="button" id="add-bill">Add bill</button></div>
+      <div id="due-list"></div>
+      <div class="head"><h3>History</h3></div>
+      <div id="hist-list"></div>
+    </div>
+  </section>
+
+  <!-- GROCERIES -->
+  <style>
+  .addrow{display:flex;gap:8px}.addrow input{flex:1}
+  .groc{display:flex;align-items:center;gap:4px;padding:2px 6px 2px 4px}
+  .groc .tick{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;border:0;padding:12px 8px;text-align:left}
+  .box{width:22px;height:22px;border:2px solid var(--muted);border-radius:6px;flex:none;display:grid;place-items:center;font-size:14px;line-height:1;color:var(--surface)}
+  .done .box{background:var(--ok);border-color:var(--ok)}
+  .done .gtext{text-decoration:line-through;color:var(--muted)}
+  .gtext{overflow-wrap:anywhere}
+  .x{background:none;border:0;color:var(--muted);padding:10px;border-radius:8px;font-size:13px}
+  </style>
+  <section id="tab-groceries" hidden>
+    <div class="wrap">
+      <div class="head"><h3>Grocery list</h3><span class="meta" id="groc-count"></span></div>
+      <form class="addrow" id="groc-form"><input type="text" id="groc-in" maxlength="80" placeholder="Add an item" aria-label="Add a grocery item" autocomplete="off"><button class="btn" type="submit">Add</button></form>
+      <div id="groc-list"></div>
+      <button class="btn alt small" type="button" id="groc-clear" hidden style="align-self:flex-start">Clear ticked items</button>
+    </div>
+  </section>
+
+  <!-- NOTES -->
+  <style>
+  .notes{display:grid;gap:10px}
+  .note{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;text-align:left;display:flex;flex-direction:column;gap:4px;border-left:5px solid var(--line)}
+  .note.a{border-left-color:var(--pa)}.note.b{border-left-color:var(--pb)}
+  .note .body{color:var(--muted);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  </style>
+  <section id="tab-notes" hidden>
+    <div class="wrap">
+      <div class="head"><h3>Notes</h3><button class="btn small" type="button" id="add-note">New note</button></div>
+      <div id="note-list" class="notes"></div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<style>
+nav{display:flex;background:var(--surface);border-top:1px solid var(--line)}
+nav a{flex:1;text-align:center;padding:12px 4px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:14px;border-top:3px solid transparent;margin-top:-1px}
+nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--pa)}
+body>.backdrop{position:fixed;inset:0;background:rgba(8,16,18,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{font-size:22px}
+.split{display:flex;justify-content:space-between;font-size:13px;color:var(--ink);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--pa)}
+body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:14px;z-index:9}
+</style>
+<nav id="nav" hidden aria-label="Sections">
+  <a href="#bills" data-tab="bills">Bills</a>
+  <a href="#groceries" data-tab="groceries">Groceries</a>
+  <a href="#notes" data-tab="notes">Notes</a>
+</nav>
+
+<div class="backdrop" id="backdrop" hidden>
+  <form class="sheet" id="sheet-bill" hidden>
+    <h2 id="bill-h">Add bill</h2>
+    <label for="b-title">What is it for?<input type="text" id="b-title" maxlength="60" required placeholder="Electricity" autocomplete="off"></label>
+    <div class="two">
+      <label for="b-amount">Amount<input type="text" id="b-amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
+      <label for="b-due">Due date<input type="date" id="b-due"></label>
+    </div>
+    <label for="b-recur">Repeats<select id="b-recur"><option value="none">Does not repeat</option><option value="weekly">Every week</option><option value="monthly">Every month</option><option value="quarterly">Every 3 months</option><option value="yearly">Every year</option></select></label>
+    <label for="b-share">Split<input type="range" id="b-share" min="0" max="100" step="5" value="50"></label>
+    <div class="split num"><span id="b-share-me"></span><span id="b-share-them"></span></div>
+    <label for="b-status">Status<select id="b-status"><option value="unpaid">Not paid yet</option><option value="A"></option><option value="B"></option></select></label>
+    <div class="two"><button class="btn" type="submit">Save bill</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="b-del" hidden>Delete bill</button>
+  </form>
+
+  <form class="sheet" id="sheet-settle" hidden>
+    <h2>Settle up</h2>
+    <p id="settle-hint" style="margin:0;color:var(--muted)"></p>
+    <label for="st-from">Who is paying?<select id="st-from"><option value="A"></option><option value="B"></option></select></label>
+    <label for="st-amount">Amount<input type="text" id="st-amount" inputmode="decimal" required autocomplete="off"></label>
+    <div class="two"><button class="btn" type="submit">Record payment</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+  </form>
+
+  <form class="sheet" id="sheet-note" hidden>
+    <h2 id="note-h">New note</h2>
+    <label for="n-title">Title<input type="text" id="n-title" maxlength="80" autocomplete="off"></label>
+    <label for="n-body">Note<textarea id="n-body" maxlength="8000"></textarea></label>
+    <div class="two"><button class="btn" type="submit">Save note</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="n-del" hidden>Delete note</button>
+  </form>
+
+  <form class="sheet" id="sheet-settings" hidden>
+    <h2>Household</h2>
+    <div class="panel" style="background:var(--bg);gap:8px">
+      <span style="font-size:13px;font-weight:600;color:var(--muted)">Access code for your partner</span>
+      <span id="inv-code" class="num" style="font:700 17px/1.3 var(--display);overflow-wrap:anywhere;user-select:all"></span>
+      <div class="two"><button class="btn small" type="button" id="inv-link">Copy invite link</button><button class="btn alt small" type="button" id="inv-copy">Copy code</button></div>
+      <span style="font-size:12px;color:var(--muted)">Anyone with this code can see and edit your household, so only share it with each other.</span>
+    </div>
+    <label for="se-me">Your name<input type="text" id="se-me" maxlength="24" required autocomplete="off"></label>
+    <label for="se-them">Your partner's name<input type="text" id="se-them" maxlength="24" required autocomplete="off"></label>
+    <label for="se-cur">Currency<select id="se-cur"><option value="EUR">Euro (€)</option><option value="GBP">Pound (£)</option><option value="USD">US dollar ($)</option></select></label>
+    <div class="two"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="leave">Leave on this phone</button>
+  </form>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/firebase-app-compat.js"></script>
+<script src="vendor/firebase-auth-compat.js"></script>
+<script src="vendor/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+/*LOGIC-START*/
+// Money is held in whole cents so sums never pick up floating-point drift.
+function parseCents(str){
+  var s=String(str).trim().replace(/\s/g,'').replace(',','.');
+  if(!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  return Math.round(parseFloat(s)*100);
+}
+// shareA is person A's percentage. B gets the remainder so the two shares always add up to the bill.
+function shares(cents,shareA){ var a=Math.round(cents*shareA/100); return [a,cents-a]; }
+// Net balance in cents. Positive: B owes A. Negative: A owes B.
+// A paid bill makes the other person owe their share; a settle-up payment cancels debt.
+function computeNet(bills,settles){
+  var net=0;
+  bills.forEach(function(b){
+    if(!b.paid||(b.paidBy!=='A'&&b.paidBy!=='B')) return;
+    var sh=shares(b.cents||0, b.shareA==null?50:b.shareA);
+    if(b.paidBy==='A') net+=sh[1]; else net-=sh[0];
+  });
+  settles.forEach(function(s){ if(s.from==='A') net+=s.cents||0; else if(s.from==='B') net-=s.cents||0; });
+  return net;
+}
+// Next due date for a repeating bill. anchor is the original day of month, so a bill due on the 31st
+// goes 31 Jan, 28 Feb, 31 Mar instead of drifting to the 28th for good.
+function addInterval(due,recur,anchor){
+  var p=due.split('-').map(Number), y=p[0], m=p[1]-1, d=p[2];
+  if(recur==='weekly'){ var w=new Date(Date.UTC(y,m,d+7)); return w.toISOString().slice(0,10); }
+  if(recur==='monthly') m+=1; else if(recur==='quarterly') m+=3; else if(recur==='yearly') y+=1; else return null;
+  y+=Math.floor(m/12); m=m%12;
+  var last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  var day=Math.min(anchor||d,last);
+  return y+'-'+String(m+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+}
+/*LOGIC-END*/
+
+var $=function(id){return document.getElementById(id);};
+// Every value from the shared store goes in through textContent, never as markup.
+function el(tag,props,kids){
+  var n=document.createElement(tag);
+  if(props) for(var k in props){ var v=props[k]; if(v==null||v===false) continue;
+    if(k==='text') n.textContent=v; else if(k==='class') n.className=v;
+    else if(k.slice(0,2)==='on') n.addEventListener(k.slice(2),v); else n.setAttribute(k,v===true?'':v); }
+  if(kids) [].concat(kids).forEach(function(c){ if(c) n.append(c); });
+  return n;
+}
+// Everything for one household lives under households/<access code>/ in Firestore.
+// The code is long and random, so knowing it is what lets a phone in (see firestore.rules).
+function col(n){ return S.root.collection(n); }
+function dref(n,id){ return col(n).doc(id); }
+function sref(){ return dref('meta','settings'); }
+// 20 characters from 31 look-alike-free symbols: about 99 bits, far beyond guessing.
+var ALPHA='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newCode(){
+  var out='', buf=new Uint8Array(64);
+  while(out.length<20){ crypto.getRandomValues(buf);
+    // Bytes of 248 and up are skipped so every symbol stays equally likely.
+    for(var i=0;i<buf.length&&out.length<20;i++) if(buf[i]<248) out+=ALPHA[buf[i]%31]; }
+  return out;
+}
+function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
+var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
+  bills:[],groc:[],notes:[],settles:[],tab:'bills',allHist:false,editBill:null,editNote:null};
+var TABS=['bills','groceries','notes'];
+
+function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
+function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function money(c){ var cur=(S.settings&&S.settings.currency)||'EUR';
+  try{ return new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).format(c/100); }catch(e){ return (c/100).toFixed(2)+' '+cur; } }
+function shortDate(iso){ if(!iso) return ''; var p=iso.split('-').map(Number);
+  return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
+function other(p){ return p==='A'?'B':'A'; }
+function rawName(p){ return String((S.settings&&S.settings['name'+p])||('Person '+p)); }
+function nm(p){ return p===S.me?'You':rawName(p); }
+function dayDiff(iso){ var p=iso.split('-').map(Number), t=new Date();
+  return Math.round((Date.UTC(p[0],p[1]-1,p[2])-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5); }
+
+var toastT;
+function toast(msg){ var t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){t.hidden=true;},5000); }
+// One place for failed writes, so each failure says what happened and what to do next.
+function save(promise){
+  return Promise.resolve(promise).catch(function(e){
+    var c=e&&e.code;
+    if(c==='permission-denied') toast('Not saved. The database rules blocked it: check the Firestore rules from the setup notes are published.');
+    else if(c==='resource-exhausted') toast('The free daily limit was reached. Try again tomorrow.');
+    else toast('Not saved. Check your connection, then try again.');
+  });
+}
+// Two-step delete, because the page cannot show a browser confirm box.
+function armDelete(btn,label,run){
+  btn.textContent=label; btn.dataset.armed='';
+  btn.onclick=function(){
+    if(btn.dataset.armed){ run(); return; }
+    btn.dataset.armed='1'; btn.textContent=btn.dataset.armedLabel||'Tap again to delete';
+    setTimeout(function(){ btn.dataset.armed=''; btn.textContent=label; },3500);
+  };
+}
+
+/* ---------- sheets ---------- */
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings'].forEach(function(s){ $(s).hidden=(s!==id); });
+  $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
+function closeSheet(){ $('backdrop').hidden=true; }
+$('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
+document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeSheet(); });
+
+/* ---------- gate: which screen is showing ---------- */
+function gate(){
+  var load=$('gate-load'), wel=$('gate-welcome'), setup=$('gate-setup'), who=$('gate-who'), ready=false;
+  load.hidden=wel.hidden=setup.hidden=who.hidden=true;
+  function msg(h,p){ load.hidden=false; load.querySelector('h2').textContent=h; $('load-msg').textContent=p; }
+  if(S.phase==='noconfig') msg('Almost there','This app is not linked to a Firebase project yet. Paste your Firebase settings into firebase-config.js.');
+  else if(S.phase==='autherr') msg('Could not sign in','Check that Anonymous sign-in is switched on in your Firebase project and that you are online, then reload.');
+  else if(S.phase==='boot') msg('Opening your tab','Getting things ready.');
+  else if(!S.hid){
+    if(S.creating) setup.hidden=false;
+    else { wel.hidden=false; $('join-err').hidden=!S.joinErr; $('join-err').textContent=S.joinErr; }
+  }
+  else if(!S.settingsReady) msg('Opening your tab',S.slow?"Your data can't be reached yet. Check your connection; this page keeps trying.":'Fetching your bills, groceries and notes.');
+  else if(!S.me){ who.hidden=false; $('who-a').textContent=rawName('A'); $('who-b').textContent=rawName('B'); }
+  else ready=true;
+  $('nav').hidden=!ready; $('open-settings').hidden=!ready;
+  TABS.forEach(function(t){ $('tab-'+t).hidden=!(ready&&S.tab===t); });
+  document.querySelectorAll('nav a').forEach(function(a){ if(a.dataset.tab===S.tab) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  var s=$('sync'); s.hidden=!S.hid; s.textContent=S.fresh?'Synced':(S.slow?'Offline copy':'Syncing'); s.className='sync'+(S.fresh?' live':'');
+  return ready;
+}
+function resolveMe(){
+  if(!S.settings){ S.me=null; return; }
+  if(S.uid&&S.settings.idA===S.uid) S.me='A';
+  else if(S.uid&&S.settings.idB===S.uid) S.me='B';
+  else { var m=ls('tab-me'); S.me=(m==='A'||m==='B')?m:null; }
+}
+function chooseMe(p){
+  S.me=p; ls('tab-me',p);
+  // Remember this account against the name, so the next phone or browser needs no asking.
+  if(S.uid&&S.settings&&S.settings['id'+p]!==S.uid){ var u={}; u['id'+p]=S.uid; save(sref().update(u)); }
+  render();
+}
+$('who-a').onclick=function(){chooseMe('A');}; $('who-b').onclick=function(){chooseMe('B');};
+$('start-new').onclick=function(){ S.creating=true; S.joinErr=''; render(); $('su-me').focus(); };
+$('setup-back').onclick=function(){ S.creating=false; render(); };
+$('gate-setup').addEventListener('submit',function(e){
+  e.preventDefault();
+  var a=$('su-me').value.trim(), b=$('su-them').value.trim(); if(!a||!b) return;
+  // A new household gets a fresh random code, so creating one can never overwrite an existing household.
+  var hid=newCode(); ls('tab-me','A'); S.creating=false;
+  S.root=firebase.firestore().collection('households').doc(hid);
+  save(sref().set({nameA:a,nameB:b,idA:S.uid||null,idB:null,currency:$('su-cur').value,created:new Date().toISOString()}));
+  enter(hid);
+});
+$('join-form').addEventListener('submit',function(e){
+  e.preventDefault(); var c=cleanCode($('join-code').value);
+  if(c.length!==20){ S.joinErr='An access code has 20 letters and numbers. Check it and try again.'; render(); return; }
+  S.joinErr=''; enter(c);
+});
+function invite(){ return location.origin+location.pathname+'#join='+S.hid; }
+function copy(text,ok){ try{ navigator.clipboard.writeText(text).then(function(){toast(ok);},function(){toast('Could not copy. Press and hold the code to select it.');}); }catch(e){ toast('Could not copy. Press and hold the code to select it.'); } }
+$('inv-link').onclick=function(){ copy(invite(),'Invite link copied. Send it to your partner.'); };
+$('inv-copy').onclick=function(){ copy(prettyCode(S.hid),'Access code copied.'); };
+$('open-settings').onclick=function(){
+  $('se-me').value=rawName(S.me); $('se-them').value=rawName(other(S.me)); $('se-cur').value=S.settings.currency||'EUR'; $('inv-code').textContent=prettyCode(S.hid);
+  armDelete($('leave'),'Leave on this phone',function(){ closeSheet(); leave(''); });
+  $('leave').dataset.armedLabel='Tap again to leave'; openSheet('sheet-settings');
+};
+$('sheet-settings').addEventListener('submit',function(e){
+  e.preventDefault(); var u={currency:$('se-cur').value};
+  u['name'+S.me]=$('se-me').value.trim(); u['name'+other(S.me)]=$('se-them').value.trim();
+  if(!u['name'+S.me]||!u['name'+other(S.me)]) return;
+  save(sref().update(u)); closeSheet();
+});
+
+/* ---------- bills ---------- */
+function splitText(b){ var a=b.shareA==null?50:b.shareA; if(a===50) return 'Split 50/50';
+  var mine=S.me==='A'?a:100-a; return 'You '+mine+'% · '+rawName(other(S.me))+' '+(100-mine)+'%'; }
+function recurText(r){ return {weekly:'Weekly',monthly:'Monthly',quarterly:'Every 3 months',yearly:'Yearly'}[r]||''; }
+function dueChip(b){
+  if(!b.due) return el('span',{class:'chip',text:'No due date'});
+  var d=dayDiff(b.due);
+  if(d<0) return el('span',{class:'chip bad',text:'Overdue by '+(-d)+(d===-1?' day':' days')});
+  if(d===0) return el('span',{class:'chip warn',text:'Due today'});
+  if(d<=7) return el('span',{class:'chip warn',text:'Due in '+d+(d===1?' day':' days')});
+  return el('span',{class:'chip',text:'Due '+shortDate(b.due)});
+}
+// Paying a repeating bill creates the next one. Its id is built from the series and the date,
+// so if both phones mark the same bill paid, they write the same document instead of two copies.
+function spawnNext(b){
+  if(!b.recur||b.recur==='none'||!b.due) return;
+  var next=addInterval(b.due,b.recur,b.anchor); if(!next) return;
+  var id=(b.series||b.id)+'_'+next;
+  if(S.bills.some(function(x){return x.id===id;})) return;
+  save(dref('bills',id).set({title:b.title,cents:b.cents,shareA:b.shareA==null?50:b.shareA,due:next,recur:b.recur,anchor:b.anchor||null,
+    series:b.series||b.id,paid:false,paidBy:null,paidOn:null,created:new Date().toISOString(),by:S.me}));
+}
+function markPaid(b,p){ save(dref('bills',b.id).update({paid:true,paidBy:p,paidOn:today()})); spawnNext(b); }
+
+function renderBills(){
+  var net=computeNet(S.bills,S.settles), mine=S.me==='A'?net:-net, them=rawName(other(S.me));
+  $('bal-line').textContent=mine>0?(them+' owes you'):mine<0?('You owe '+them):'You are all square';
+  $('bal-amt').textContent=money(Math.abs(mine));
+  // Bar: who has actually paid the bills this calendar month.
+  var ym=today().slice(0,7), pa=0, pb=0;
+  S.bills.forEach(function(b){ if(b.paid&&b.paidOn&&b.paidOn.slice(0,7)===ym){ if(b.paidBy==='A') pa+=b.cents||0; else if(b.paidBy==='B') pb+=b.cents||0; } });
+  var bar=$('bar'), tot=pa+pb; bar.replaceChildren();
+  if(tot>0){ bar.append(el('span',{class:'a',style:'width:'+(pa/tot*100)+'%'}),el('span',{class:'b',style:'width:'+(pb/tot*100)+'%'})); }
+  $('legend').replaceChildren(
+    el('span',null,[el('i',{class:'dot a'}),nm('A')+' paid '+money(pa)]),
+    el('span',null,[el('i',{class:'dot b'}),nm('B')+' paid '+money(pb)]));
+  bar.setAttribute('aria-label','Bills paid this month: '+nm('A')+' '+money(pa)+', '+nm('B')+' '+money(pb));
+
+  var due=S.bills.filter(function(b){return !b.paid;}).sort(function(x,y){ return (x.due||'9999').localeCompare(y.due||'9999')||String(x.title).localeCompare(String(y.title)); });
+  var dl=$('due-list');
+  if(!due.length) dl.replaceChildren(el('p',{class:'empty',text:'Nothing waiting to be paid. Add a bill and it shows up here with its due date.'}));
+  else dl.replaceChildren(el('ul',{class:'list'},due.map(function(b){
+    return el('li',{class:'bill'},[
+      el('button',{class:'main',type:'button','aria-label':'Edit '+b.title,onclick:function(){openBill(b);}},[
+        el('span',{class:'title',text:b.title}),
+        el('span',{class:'meta'},[dueChip(b), [recurText(b.recur),splitText(b)].filter(Boolean).join(' · ')])]),
+      el('span',{class:'amt num',text:money(b.cents||0)}),
+      el('div',{class:'acts'},[
+        el('button',{class:'btn small',type:'button',text:'I paid',onclick:function(){markPaid(b,S.me);}}),
+        el('button',{class:'btn alt small',type:'button',text:them+' paid',onclick:function(){markPaid(b,other(S.me));}})])
+    ]);
+  })));
+
+  var rows=S.bills.filter(function(b){return b.paid;}).map(function(b){ return {k:'bill',date:b.paidOn||'',t:b.created||'',b:b}; })
+    .concat(S.settles.map(function(s){ return {k:'settle',date:s.date||'',t:s.created||'',s:s}; }))
+    .sort(function(x,y){ return y.date.localeCompare(x.date)||y.t.localeCompare(x.t); });
+  var hl=$('hist-list');
+  if(!rows.length){ hl.replaceChildren(el('p',{class:'empty',text:'Paid bills and settle-up payments are listed here, newest first.'})); return; }
+  var shown=S.allHist?rows:rows.slice(0,15);
+  var ul=el('ul',{class:'list'},shown.map(function(r){
+    if(r.k==='bill'){ var b=r.b, sh=shares(b.cents||0,b.shareA==null?50:b.shareA), o=other(b.paidBy), owed=o==='A'?sh[0]:sh[1];
+      return el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+b.title,onclick:function(){openBill(b);}},[
+        el('span',{class:'date',text:shortDate(b.paidOn)}),
+        el('span',null,[el('span',{class:'title',text:b.title}),
+          el('span',{class:'meta'},[el('span',{class:'who'},[el('i',{class:'dot '+(b.paidBy==='A'?'a':'b')}),nm(b.paidBy)+' paid']),'· '+(o===S.me?'your':rawName(o)+"'s")+' share '+money(owed)])]),
+        el('span',{class:'amt num',text:money(b.cents||0)})])); }
+    var s=r.s, del=el('button',{class:'x',type:'button'});
+    armDelete(del,'Remove',function(){ save(dref('settlements',s.id).delete()); });
+    return el('li',{class:'hist'},[
+      el('span',{class:'date',text:shortDate(s.date)}),
+      el('span',null,[el('span',{class:'title',text:s.from===S.me?('You paid '+rawName(other(S.me))+' back'):(rawName(s.from)+' paid you back')}),
+        el('span',{class:'meta'},['Settle-up',del])]),
+      el('span',{class:'amt num',text:money(s.cents||0)})]);
+  }));
+  hl.replaceChildren(ul);
+  if(rows.length>shown.length) hl.append(el('button',{class:'btn alt small',type:'button',style:'margin-top:10px',text:'Show all '+rows.length,onclick:function(){S.allHist=true;renderBills();}}));
+}
+function shareLabels(){
+  var v=+$('b-share').value, c=parseCents($('b-amount').value), them=rawName(other(S.me));
+  var mineC=c==null?null:Math.round(c*v/100);
+  $('b-share-me').textContent='You '+v+'%'+(c==null?'':' · '+money(mineC));
+  $('b-share-them').textContent=them+' '+(100-v)+'%'+(c==null?'':' · '+money(c-mineC));
+}
+$('b-share').addEventListener('input',shareLabels); $('b-amount').addEventListener('input',shareLabels);
+function openBill(b){
+  S.editBill=b||null;
+  $('bill-h').textContent=b?'Edit bill':'Add bill';
+  $('b-title').value=b?b.title:''; $('b-amount').value=b?((b.cents||0)/100).toFixed(2):'';
+  $('b-due').value=b?(b.due||''):today(); $('b-recur').value=b?(b.recur||'none'):'none';
+  var a=b?(b.shareA==null?50:b.shareA):50; $('b-share').value=S.me==='A'?a:100-a;
+  var st=$('b-status'); st.options[1].textContent=nm('A')+' paid it'; st.options[2].textContent=nm('B')+' paid it';
+  st.value=b&&b.paid?b.paidBy:'unpaid';
+  var del=$('b-del'); del.hidden=!b;
+  if(b) armDelete(del,'Delete bill',function(){ save(dref('bills',b.id).delete()); closeSheet(); });
+  shareLabels(); openSheet('sheet-bill');
+}
+$('add-bill').onclick=function(){openBill(null);};
+$('sheet-bill').addEventListener('submit',function(e){
+  e.preventDefault();
+  var title=$('b-title').value.trim(), cents=parseCents($('b-amount').value);
+  if(!title) return;
+  if(cents==null||cents<=0){ toast('Enter the amount as a number, such as 84.20.'); $('b-amount').focus(); return; }
+  var v=+$('b-share').value, st=$('b-status').value, due=$('b-due').value||'', old=S.editBill;
+  var d={title:title,cents:cents,shareA:S.me==='A'?v:100-v,due:due,recur:$('b-recur').value,
+    anchor:due?+due.slice(8):null,paid:st!=='unpaid',paidBy:st==='unpaid'?null:st,
+    paidOn:st==='unpaid'?null:((old&&old.paid&&old.paidOn)||today())};
+  if(old){ save(dref('bills',old.id).update(d)); d.id=old.id; d.series=old.series||old.id; if(d.paid&&!old.paid) spawnNext(d); }
+  else { var ref=col('bills').doc(); d.series=ref.id; d.created=new Date().toISOString(); d.by=S.me; save(ref.set(d)); d.id=ref.id; if(d.paid) spawnNext(d); }
+  closeSheet();
+});
+$('open-settle').onclick=function(){
+  var net=computeNet(S.bills,S.settles), st=$('st-from');
+  st.options[0].textContent=nm('A')+' pay'+(S.me==='A'?'':'s')+' '+(S.me==='B'?'you':rawName('B'));
+  st.options[1].textContent=nm('B')+' pay'+(S.me==='B'?'':'s')+' '+(S.me==='A'?'you':rawName('A'));
+  st.value=net>0?'B':(net<0?'A':S.me);
+  $('st-amount').value=net?(Math.abs(net)/100).toFixed(2):'';
+  $('settle-hint').textContent=net?('Paying '+money(Math.abs(net))+' clears the balance. Change the amount for a part payment.'):'You are all square. You can still record a payment between you.';
+  openSheet('sheet-settle');
+};
+$('sheet-settle').addEventListener('submit',function(e){
+  e.preventDefault(); var c=parseCents($('st-amount').value);
+  if(c==null||c<=0){ toast('Enter the amount as a number, such as 25.00.'); return; }
+  save(col('settlements').add({from:$('st-from').value,cents:c,date:today(),created:new Date().toISOString(),by:S.me})); closeSheet();
+});
+
+/* ---------- groceries ---------- */
+function renderGroc(){
+  var items=S.groc.slice().sort(function(x,y){ return (x.done?1:0)-(y.done?1:0)||String(x.created).localeCompare(String(y.created)); });
+  var left=items.filter(function(i){return !i.done;}).length;
+  $('groc-count').textContent=items.length?(left+' to get'):'';
+  $('groc-clear').hidden=!items.some(function(i){return i.done;});
+  var box=$('groc-list');
+  if(!items.length){ box.replaceChildren(el('p',{class:'empty',text:'The list is empty. Anything either of you adds appears on both phones.'})); return; }
+  box.replaceChildren(el('ul',{class:'list'},items.map(function(i){
+    return el('li',{class:'groc'+(i.done?' done':'')},[
+      el('button',{class:'tick',type:'button',role:'checkbox','aria-checked':i.done?'true':'false',onclick:function(){ save(dref('groceries',i.id).update({done:!i.done})); }},
+        [el('span',{class:'box',text:i.done?'✓':''}),el('span',{class:'gtext',text:i.text})]),
+      el('button',{class:'x',type:'button','aria-label':'Remove '+i.text,text:'Remove',onclick:function(){ save(dref('groceries',i.id).delete()); }})]);
+  })));
+}
+$('groc-form').addEventListener('submit',function(e){
+  e.preventDefault(); var t=$('groc-in').value.trim(); if(!t) return;
+  save(col('groceries').add({text:t,done:false,created:new Date().toISOString(),by:S.me})); $('groc-in').value=''; $('groc-in').focus();
+});
+$('groc-clear').onclick=function(){ S.groc.filter(function(i){return i.done;}).forEach(function(i){ save(dref('groceries',i.id).delete()); }); };
+
+/* ---------- notes ---------- */
+function renderNotes(){
+  var ns=S.notes.slice().sort(function(x,y){ return String(y.updated).localeCompare(String(x.updated)); }), box=$('note-list');
+  if(!ns.length){ box.replaceChildren(el('p',{class:'empty',text:'No notes yet. Use them for the wifi password, the landlord’s number, or things to remember.'})); return; }
+  box.replaceChildren.apply(box,ns.map(function(n){
+    return el('button',{class:'note '+(n.by==='A'?'a':n.by==='B'?'b':''),type:'button',onclick:function(){openNote(n);}},[
+      el('span',{class:'title',text:n.title||'Untitled note'}),
+      n.body?el('span',{class:'body',text:n.body}):null,
+      el('span',{class:'meta',text:nm(n.by==='B'?'B':'A')+' · '+shortDate(String(n.updated||'').slice(0,10))})]);
+  }));
+}
+function openNote(n){
+  S.editNote=n||null; $('note-h').textContent=n?'Edit note':'New note';
+  $('n-title').value=n?(n.title||''):''; $('n-body').value=n?(n.body||''):'';
+  var del=$('n-del'); del.hidden=!n; if(n) armDelete(del,'Delete note',function(){ save(dref('notes',n.id).delete()); closeSheet(); });
+  openSheet('sheet-note');
+}
+$('add-note').onclick=function(){openNote(null);};
+$('sheet-note').addEventListener('submit',function(e){
+  e.preventDefault(); var t=$('n-title').value.trim(), b=$('n-body').value.trim(); if(!t&&!b){ closeSheet(); return; }
+  var d={title:t,body:b,updated:new Date().toISOString(),by:S.me};
+  if(S.editNote) save(dref('notes',S.editNote.id).update(d)); else save(col('notes').add(d));
+  closeSheet();
+});
+
+/* ---------- routing and start ---------- */
+function render(){ if(!gate()) return; renderBills(); renderGroc(); renderNotes(); }
+function route(){ var h=location.hash.slice(1); S.tab=TABS.indexOf(h)>=0?h:'bills'; render(); }
+window.addEventListener('hashchange',route);
+
+// Open one household: remember its code on this phone and subscribe once to each list.
+// Every change either phone makes arrives through these listeners and the page redraws from memory.
+function enter(hid){
+  S.hid=hid; ls('tab-hid',hid); S.settingsReady=false; S.fresh=false; S.slow=false;
+  S.root=firebase.firestore().collection('households').doc(hid);
+  var timer=setTimeout(function(){ S.slow=true; render(); },10000);
+  S.unsubs.push(function(){ clearTimeout(timer); });
+  function settled(meta){ S.fresh=!meta.fromCache; if(S.fresh){ clearTimeout(timer); S.slow=false; } }
+  function dead(e){ clearTimeout(timer); S.fresh=false; S.slow=true; render();
+    toast(e&&e.code==='permission-denied'?'The database rules blocked reading. Check the Firestore rules from the setup notes are published.':'Lost the connection to your data. Reload the page.'); }
+  S.unsubs.push(sref().onSnapshot({includeMetadataChanges:true},function(s){
+    // A cached "nothing here" proves nothing, so wait for the server's own answer.
+    if(!s.exists&&s.metadata.fromCache) return;
+    // The server says no household has this code: go back to the welcome screen instead of creating one by accident.
+    if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
+    S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
+  },dead));
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles']].forEach(function(p){
+    S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
+      S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
+    },dead));
+  });
+  render();
+}
+// Forget the household on this phone only. Nothing is deleted from the database.
+function leave(why){
+  S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[];
+  try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
+  S.joinErr=why||''; S.creating=false; render();
+}
+function start(){
+  // An invite link carries the code after the #, which browsers never send to any server.
+  var linked=null, m=/^#join=(.+)$/.exec(location.hash);
+  if(m){ linked=cleanCode(m[1]); try{ history.replaceState(null,'','#bills'); }catch(e){ location.hash='bills'; } }
+  route();
+  var cfg=window.FIREBASE_CONFIG;
+  if(!window.firebase||!cfg||!cfg.projectId||/PASTE/.test(String(cfg.apiKey))){ S.phase='noconfig'; render(); return; }
+  firebase.initializeApp(cfg);
+  // Keep a copy on the phone so the grocery list still opens with no signal; edits made offline sync later.
+  try{ firebase.firestore().enablePersistence({synchronizeTabs:true}).catch(function(){}); }catch(e){}
+  // Each phone signs in silently with an anonymous Firebase account: no email, no password.
+  firebase.auth().onAuthStateChanged(function(u){
+    if(!u){ firebase.auth().signInAnonymously().catch(function(){ S.phase='autherr'; render(); }); return; }
+    if(S.uid) return;
+    S.uid=u.uid; S.phase='ready';
+    var hid=(linked&&linked.length===20)?linked:ls('tab-hid');
+    if(linked&&linked!==ls('tab-hid')){ try{ localStorage.removeItem('tab-me'); }catch(e){} }
+    if(hid) enter(hid); else render();
+  });
+  if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+start();
+</script>
+</body>
+</html>

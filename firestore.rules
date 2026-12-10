@@ -1,0 +1,16 @@
+// Complete rules file for a Firebase project used ONLY by Household tab.
+// If the project already has rules for something else, do not replace them with this file:
+// add the block from firestore-rules-block.txt inside the existing "match /databases/..." section instead.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ---- Household tab: start ----
+    // Each household's data sits under households/<access code>/<list>/<item>.
+    // Any signed-in phone may read and write inside a household whose code it knows.
+    // Nothing matches the households list itself, so codes cannot be listed or searched.
+    match /households/{code}/{list}/{item} {
+      allow read, write: if request.auth != null && code.size() == 20;
+    }
+    // ---- Household tab: end ----
+  }
+}
