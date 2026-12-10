@@ -149,6 +149,38 @@ textarea{min-height:180px;resize:vertical}
     </div>
   </section>
 
+  <!-- BUDGET -->
+  <style>
+  .brow{display:flex;flex-direction:column;gap:6px;padding:12px 14px;width:100%;background:none;border:0;text-align:left}
+  .brow .btop{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .brow .btop span:last-child{font-size:14px;color:var(--muted);white-space:nowrap}
+  .prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+  .prog i{display:block;height:100%;border-radius:4px}
+  .okb{background:var(--pist)}.warnb{background:var(--pa)}.overb{background:var(--pb)}.goalb{background:var(--accent)}
+  </style>
+  <section id="tab-budget" hidden>
+    <div class="wrap">
+      <div class="head"><button class="ghost" type="button" id="bud-prev" aria-label="Previous month">‹</button><h3 id="bud-title"></h3><button class="ghost" type="button" id="bud-next" aria-label="Next month">›</button></div>
+      <div class="slab">
+        <span class="eyebrow">Shared monthly budget</span>
+        <h2 id="bud-line"></h2>
+        <div class="big num" id="bud-amt"></div>
+        <div id="bud-progbox">
+          <div class="bar" id="bud-bar" role="img"></div>
+          <div class="legend num" id="bud-legend" style="margin-top:8px"></div>
+        </div>
+        <div class="legend num" id="bud-income"></div>
+        <div class="slabrow"><button class="btn small" type="button" id="bud-add">Add spending</button><button class="btn small line" type="button" id="bud-set">Budget and income</button></div>
+      </div>
+      <div class="head"><h3>Categories</h3><button class="btn small" type="button" id="bcat-add">Add category</button></div>
+      <div id="bcat-list"></div>
+      <div class="head"><h3>Savings goals</h3><button class="btn small" type="button" id="goal-add">Add goal</button></div>
+      <div id="goal-list"></div>
+      <div class="head"><h3>Spending this month</h3></div>
+      <div id="bud-rows"></div>
+    </div>
+  </section>
+
   <!-- GROCERIES -->
   <style>
   .addrow{display:flex;gap:8px}.addrow input{flex:1}
@@ -237,8 +269,8 @@ textarea{min-height:180px;resize:vertical}
 </main>
 
 <style>
-nav{display:flex;background:var(--surface);border-top:1px solid var(--line)}
-nav a{flex:1;text-align:center;padding:12px 4px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:13px;border-top:3px solid transparent;margin-top:-1px}
+nav{display:flex;background:var(--surface);border-top:1px solid var(--line);overflow-x:auto}
+nav a{flex:1 0 auto;min-width:56px;text-align:center;padding:12px 5px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:12.5px;border-top:3px solid transparent;margin-top:-1px}
 nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--accent)}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -253,6 +285,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
 </style>
 <nav id="nav" hidden aria-label="Sections">
   <a href="#bills" data-tab="bills">Bills</a>
+  <a href="#budget" data-tab="budget">Budget</a>
   <a href="#groceries" data-tab="groceries">Groceries<b class="badge" id="bd-groceries" hidden></b></a>
   <a href="#calendar" data-tab="calendar">Calendar<b class="badge" id="bd-calendar" hidden></b></a>
   <a href="#trip" data-tab="trip">Trip</a>
@@ -341,6 +374,51 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
     <button class="btn danger" type="button" id="t-del" hidden>Delete expense</button>
   </form>
 
+  <form class="sheet" id="sheet-bset" hidden>
+    <h2>Budget and income</h2>
+    <p style="margin:0;color:var(--muted)">Monthly figures for the two of you together. Leave a box empty if you don't want to use it.</p>
+    <label for="bs-overall">Overall monthly budget<input type="text" id="bs-overall" inputmode="decimal" placeholder="No overall limit" autocomplete="off"></label>
+    <div class="two">
+      <label for="bs-a"><span id="bs-a-l"></span><input type="text" id="bs-a" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+      <label for="bs-b"><span id="bs-b-l"></span><input type="text" id="bs-b" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+    </div>
+    <div class="two"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+  </form>
+
+  <form class="sheet" id="sheet-bcat" hidden>
+    <h2 id="bcat-h">Add category</h2>
+    <label for="bc-name">Category name<input type="text" id="bc-name" maxlength="40" required autocomplete="off"></label>
+    <label for="bc-limit">Monthly limit<input type="text" id="bc-limit" inputmode="decimal" placeholder="No limit" autocomplete="off"></label>
+    <p style="margin:0;color:var(--muted);font-size:13px">Paid bills and expenses with exactly this name count here automatically.</p>
+    <div class="two"><button class="btn" type="submit">Save category</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="bc-del" hidden>Delete category</button>
+  </form>
+
+  <form class="sheet" id="sheet-bitem" hidden>
+    <h2 id="bitem-h">Add spending</h2>
+    <p style="margin:0;color:var(--muted)">Counts towards the budget only. It does not change who owes who.</p>
+    <label for="bi-title">What was it?<input type="text" id="bi-title" maxlength="60" required autocomplete="off"></label>
+    <div class="two">
+      <label for="bi-amount">Amount<input type="text" id="bi-amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
+      <label for="bi-date">Date<input type="date" id="bi-date" required></label>
+    </div>
+    <label for="bi-cat">Category<select id="bi-cat"></select></label>
+    <div class="two"><button class="btn" type="submit">Save spending</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="bi-del" hidden>Delete spending</button>
+  </form>
+
+  <form class="sheet" id="sheet-goal" hidden>
+    <h2 id="goal-h">Add savings goal</h2>
+    <label for="g-name">What are you saving for?<input type="text" id="g-name" maxlength="50" required autocomplete="off"></label>
+    <div class="two">
+      <label for="g-target">Target<input type="text" id="g-target" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
+      <label for="g-saved">Saved so far<input type="text" id="g-saved" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+    </div>
+    <label for="g-add" id="g-add-l">Add to it now<input type="text" id="g-add" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+    <div class="two"><button class="btn" type="submit">Save goal</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="g-del" hidden>Delete goal</button>
+  </form>
+
   <form class="sheet" id="sheet-settings" hidden>
     <h2>Household</h2>
     <div class="panel" style="background:var(--bg);gap:8px">
@@ -388,6 +466,20 @@ function computeNet(bills,settles){
 // Convert an amount in cents with an exchange rate, rounding to the nearest cent once.
 // The converted figure is what gets split; the original amount and rate are stored beside it.
 function convertCents(cents,rate){ return Math.round(cents*rate); }
+// Budget: add up a month's spending by category. A row belongs to the category it was given, or,
+// failing that, the category whose name equals its title (ignoring case and spaces). Anything else
+// lands in "other". Returns totals in cents.
+function sumByCategory(rows,cats){
+  function norm(t){ return String(t||'').trim().toLowerCase().replace(/\s+/g,' '); }
+  var by={}, other=0, total=0;
+  cats.forEach(function(c){ by[c.id]=0; });
+  rows.forEach(function(r){
+    var id=(r.cat&&by[r.cat]!==undefined)?r.cat:null;
+    if(!id){ var n=norm(r.title); for(var i=0;i<cats.length;i++) if(norm(cats[i].name)===n){ id=cats[i].id; break; } }
+    r.catId=id; total+=r.cents||0; if(id) by[id]+=r.cents||0; else other+=r.cents||0;
+  });
+  return {by:by,other:other,total:total};
+}
 // Next due date for a repeating bill. anchor is the original day of month, so a bill due on the 31st
 // goes 31 Jan, 28 Feb, 31 Mar instead of drifting to the 28th for good.
 function addInterval(due,recur,anchor){
@@ -428,9 +520,9 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='11';   // shown under Household, so two phones can be compared
-var TABS=['bills','groceries','calendar','trip','notes'];
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='12';   // shown under Household, so two phones can be compared
+var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -466,7 +558,7 @@ function armDelete(btn,label,run){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip'].forEach(function(s){ $(s).hidden=(s!==id); });
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip','sheet-bset','sheet-bcat','sheet-bitem','sheet-goal'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
 function closeSheet(){ $('backdrop').hidden=true; if(S.reloadWhenClosed) location.reload(); }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
@@ -859,6 +951,149 @@ function renderTrip(){
   })));
 }
 
+/* ---------- budget ---------- */
+// One shared budget per calendar month. Spending is counted in full (not each person's share) from:
+//   1. paid bills and expenses on the Bills tab, by the date they were paid, and
+//   2. "budget only" items added here, which never affect who owes who.
+// Trip spending and settle-up payments are left out on purpose.
+function optCents(v){ v=String(v).trim(); if(!v) return null; var c=parseCents(v); return c==null?undefined:c; }   // '' = not set, undefined = not a number
+function fmtIn(c){ return c==null?'':(c/100).toFixed(2); }
+function budYM(){ return S.bud.y+'-'+String(S.bud.m+1).padStart(2,'0'); }
+function budCats(){ return S.bcats.slice().sort(function(x,y){ return String(x.created).localeCompare(String(y.created))||String(x.name).localeCompare(String(y.name)); }); }
+function budRows(ym){
+  var rows=[];
+  S.bills.forEach(function(b){ if(b.paid&&b.paidOn&&b.paidOn.slice(0,7)===ym) rows.push({title:b.title,cents:b.cents||0,date:b.paidOn,cat:null,src:'bill',b:b}); });
+  S.bitems.forEach(function(i){ if(i.date&&i.date.slice(0,7)===ym) rows.push({title:i.title,cents:i.cents||0,date:i.date,cat:i.cat||null,src:'item',i:i}); });
+  return rows;
+}
+function progBar(spent,limit,cls){
+  var pct=limit>0?Math.min(100,spent/limit*100):0;
+  return el('div',{class:'prog'},el('i',{class:cls||(spent>limit?'overb':(spent>=limit*0.8?'warnb':'okb')),style:'width:'+pct+'%'}));
+}
+function renderBudget(){
+  if(!S.bud){ var t=today(); S.bud={y:+t.slice(0,4),m:+t.slice(5,7)-1}; }
+  var ym=budYM(), cats=budCats(), rows=budRows(ym), sum=sumByCategory(rows,cats), conf=S.bconf||{}, isNow=ym===today().slice(0,7);
+  $('bud-title').textContent=new Date(S.bud.y,S.bud.m,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  var overall=conf.overall>0?conf.overall:null, bar=$('bud-bar');
+  if(overall){
+    var left=overall-sum.total;
+    $('bud-line').textContent=left>=0?(isNow?'Left to spend this month':(ym>today().slice(0,7)?'To spend that month':'Left over that month')):'Over budget by';
+    $('bud-amt').textContent=money(Math.abs(left));
+    bar.replaceChildren(el('span',{class:left<0?'overb':(sum.total>=overall*0.8?'warnb':'okb'),style:'width:'+Math.min(100,sum.total/overall*100)+'%'}));
+    bar.setAttribute('aria-label','Spent '+money(sum.total)+' of '+money(overall));
+    $('bud-legend').replaceChildren(el('span',{text:'Spent '+money(sum.total)}),el('span',{text:'Budget '+money(overall)}));
+    $('bud-progbox').hidden=false;
+  } else {
+    $('bud-line').textContent=isNow?'Spent so far this month':'Spent that month'; $('bud-amt').textContent=money(sum.total); $('bud-progbox').hidden=true;
+  }
+  var income=(conf.incomeA||0)+(conf.incomeB||0);
+  $('bud-income').textContent=income?('Income '+money(income)+' · after spending '+money(income-sum.total)):'Add your incomes under "Budget and income" to see what is left after spending.';
+
+  // categories
+  var cl=$('bcat-list');
+  if(!cats.length){
+    cl.replaceChildren(el('p',{class:'empty',text:'No categories yet. A category gathers spending with the same name, such as Groceries, and can have a monthly limit.'}),
+      el('button',{class:'btn alt small',type:'button',style:'margin-top:10px',text:'Start with suggested categories',onclick:function(){
+        ['Groceries','Eating out','Household','Apothiki','Electricity','Water'].forEach(function(n,i){
+          save(col('budgetcats').add({name:n,limit:null,created:new Date(Date.now()+i).toISOString()})); });
+      }}));
+  } else {
+    var lis=cats.map(function(c){
+      var spent=sum.by[c.id]||0, lim=c.limit>0?c.limit:null;
+      return el('li',null,el('button',{class:'brow',type:'button','aria-label':'Edit '+c.name,onclick:function(){openCat(c);}},[
+        el('span',{class:'btop'},[el('span',{class:'title',text:c.name}),el('span',{class:'num',text:lim?(money(spent)+' of '+money(lim)):(money(spent)+' · no limit')})]),
+        lim?progBar(spent,lim):null,
+        lim?el('span',{class:'meta num',text:spent>lim?(money(spent-lim)+' over'):(money(lim-spent)+' left')}):null]));
+    });
+    if(sum.other>0) lis.push(el('li',{class:'brow'},[el('span',{class:'btop'},[el('span',{class:'title',text:'Everything else'}),el('span',{class:'num',text:money(sum.other)})]),
+      el('span',{class:'meta',text:'Spending whose name matches no category'})]));
+    cl.replaceChildren(el('ul',{class:'list'},lis));
+  }
+
+  // savings goals
+  var gl=$('goal-list'), goals=S.goals.slice().sort(function(x,y){ return String(x.created).localeCompare(String(y.created)); });
+  if(!goals.length) gl.replaceChildren(el('p',{class:'empty',text:'No goals yet. Add something you are saving towards and top it up as you go.'}));
+  else gl.replaceChildren(el('ul',{class:'list'},goals.map(function(g){
+    var saved=g.saved||0, target=g.target||0;
+    return el('li',null,el('button',{class:'brow',type:'button','aria-label':'Open '+g.name,onclick:function(){openGoal(g);}},[
+      el('span',{class:'btop'},[el('span',{class:'title',text:g.name}),el('span',{class:'num',text:money(saved)+' of '+money(target)})]),
+      progBar(saved,target,'goalb'),
+      el('span',{class:'meta num',text:saved>=target&&target>0?'Reached':(money(Math.max(0,target-saved))+' to go')})]));
+  })));
+
+  // the month's rows
+  rows.sort(function(x,y){ return y.date.localeCompare(x.date)||String(y.title).localeCompare(String(x.title)); });
+  var rl=$('bud-rows'), names={}; cats.forEach(function(c){ names[c.id]=c.name; });
+  if(!rows.length){ rl.replaceChildren(el('p',{class:'empty',text:'Nothing spent in this month yet.'})); return; }
+  rl.replaceChildren(el('ul',{class:'list'},rows.map(function(r){
+    var inner=[el('span',{class:'date',text:shortDate(r.date)}),
+      el('span',null,[el('span',{class:'title',text:r.title}),el('span',{class:'meta',text:(r.src==='bill'?'From Bills':'Budget only')+' · '+(names[r.catId]||'Everything else')})]),
+      el('span',{class:'amt num',text:money(r.cents)})];
+    return r.src==='item'?el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+r.title,onclick:function(){openItem(r.i);}},inner)):el('li',{class:'hist'},inner);
+  })));
+}
+function shiftBud(n){ var d=new Date(S.bud.y,S.bud.m+n,1); S.bud.y=d.getFullYear(); S.bud.m=d.getMonth(); renderBudget(); }
+$('bud-prev').onclick=function(){shiftBud(-1);}; $('bud-next').onclick=function(){shiftBud(1);};
+function badNumber(id){ toast('Enter amounts as numbers, such as 250 or 84.20.'); $(id).focus(); }
+
+$('bud-set').onclick=function(){
+  var c=S.bconf||{}; $('bs-overall').value=fmtIn(c.overall>0?c.overall:null); $('bs-a').value=fmtIn(c.incomeA||null); $('bs-b').value=fmtIn(c.incomeB||null);
+  $('bs-a-l').textContent=(S.me==='A'?'Your':rawName('A')+"'s")+' monthly income'; $('bs-b-l').textContent=(S.me==='B'?'Your':rawName('B')+"'s")+' monthly income';
+  openSheet('sheet-bset');
+};
+$('sheet-bset').addEventListener('submit',function(e){
+  e.preventDefault(); var o=optCents($('bs-overall').value), a=optCents($('bs-a').value), b=optCents($('bs-b').value);
+  if(o===undefined) return badNumber('bs-overall'); if(a===undefined) return badNumber('bs-a'); if(b===undefined) return badNumber('bs-b');
+  save(dref('budget','config').set({overall:o,incomeA:a,incomeB:b})); closeSheet();
+});
+
+function openCat(c){
+  S.editCat=c||null; $('bcat-h').textContent=c?'Edit category':'Add category'; $('bc-name').value=c?c.name:''; $('bc-limit').value=c?fmtIn(c.limit>0?c.limit:null):'';
+  var del=$('bc-del'); del.hidden=!c; if(c) armDelete(del,'Delete category',function(){ save(dref('budgetcats',c.id).delete()); closeSheet(); });
+  openSheet('sheet-bcat');
+}
+$('bcat-add').onclick=function(){openCat(null);};
+$('sheet-bcat').addEventListener('submit',function(e){
+  e.preventDefault(); var name=$('bc-name').value.trim(), lim=optCents($('bc-limit').value); if(!name) return;
+  if(lim===undefined) return badNumber('bc-limit');
+  if(S.editCat) save(dref('budgetcats',S.editCat.id).update({name:name,limit:lim}));
+  else save(col('budgetcats').add({name:name,limit:lim,created:new Date().toISOString()}));
+  closeSheet();
+});
+
+function openItem(i){
+  S.editItem=i||null; $('bitem-h').textContent=i?'Edit spending':'Add spending';
+  var sel=$('bi-cat'); sel.replaceChildren(el('option',{value:'',text:'Match by name / everything else'}));
+  budCats().forEach(function(c){ sel.append(el('option',{value:c.id,text:c.name})); });
+  $('bi-title').value=i?i.title:''; $('bi-amount').value=i?fmtIn(i.cents):''; $('bi-date').value=i?i.date:(S.bud&&budYM()!==today().slice(0,7)?budYM()+'-01':today());
+  sel.value=(i&&i.cat&&S.bcats.some(function(c){return c.id===i.cat;}))?i.cat:'';
+  var del=$('bi-del'); del.hidden=!i; if(i) armDelete(del,'Delete spending',function(){ save(dref('budgetitems',i.id).delete()); closeSheet(); });
+  openSheet('sheet-bitem');
+}
+$('bud-add').onclick=function(){openItem(null);};
+$('sheet-bitem').addEventListener('submit',function(e){
+  e.preventDefault(); var title=$('bi-title').value.trim(), c=parseCents($('bi-amount').value), date=$('bi-date').value; if(!title||!date) return;
+  if(c==null||c<=0) return badNumber('bi-amount');
+  var d={title:title,cents:c,date:date,cat:$('bi-cat').value||null};
+  if(S.editItem) save(dref('budgetitems',S.editItem.id).update(d)); else { d.created=new Date().toISOString(); d.by=S.me; save(col('budgetitems').add(d)); }
+  closeSheet();
+});
+
+function openGoal(g){
+  S.editGoal=g||null; $('goal-h').textContent=g?g.name:'Add savings goal'; $('g-name').value=g?g.name:''; $('g-target').value=g?fmtIn(g.target):''; $('g-saved').value=g?fmtIn(g.saved||0):'';
+  $('g-add').value=''; $('g-add-l').hidden=!g;
+  var del=$('g-del'); del.hidden=!g; if(g) armDelete(del,'Delete goal',function(){ save(dref('goals',g.id).delete()); closeSheet(); });
+  openSheet('sheet-goal'); if(g) $('g-add').focus();
+}
+$('goal-add').onclick=function(){openGoal(null);};
+$('sheet-goal').addEventListener('submit',function(e){
+  e.preventDefault(); var name=$('g-name').value.trim(), target=parseCents($('g-target').value), saved=optCents($('g-saved').value), add=optCents($('g-add').value); if(!name) return;
+  if(target==null||target<=0) return badNumber('g-target'); if(saved===undefined) return badNumber('g-saved'); if(add===undefined) return badNumber('g-add');
+  var d={name:name,target:target,saved:(saved||0)+(add||0)};
+  if(S.editGoal) save(dref('goals',S.editGoal.id).update(d)); else { d.created=new Date().toISOString(); save(col('goals').add(d)); }
+  closeSheet();
+});
+
 /* ---------- calendar ---------- */
 var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function iso(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
@@ -959,7 +1194,7 @@ function updateBadges(){
 }
 
 /* ---------- routing and start ---------- */
-function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderTrip(); renderNotes(); updateBadges(); }
+function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderTrip(); renderBudget(); renderNotes(); updateBadges(); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') render(); });
 function route(){ var h=location.hash.slice(1); S.tab=TABS.indexOf(h)>=0?h:'bills'; render(); }
 window.addEventListener('hashchange',route);
@@ -981,7 +1216,8 @@ function enter(hid){
     if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
     S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
   },dead));
-  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle']].forEach(function(p){
+  S.unsubs.push(dref('budget','config').onSnapshot({includeMetadataChanges:true},function(d){ S.bconf=d.exists?d.data():{}; render(); },dead));
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
     },dead));
@@ -991,7 +1227,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[];
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={};
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
