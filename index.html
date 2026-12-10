@@ -354,6 +354,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
     <label for="se-cur">Currency<select id="se-cur"><option value="EUR">Euro (€)</option><option value="GBP">Pound (£)</option><option value="USD">US dollar ($)</option></select></label>
     <div class="two"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
     <button class="btn danger" type="button" id="leave">Leave on this phone</button>
+    <span id="ver" style="font-size:12px;color:var(--muted);text-align:center"></span>
   </form>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -428,6 +429,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='11';   // shown under Household, so two phones can be compared
 var TABS=['bills','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -466,7 +468,7 @@ function armDelete(btn,label,run){
 /* ---------- sheets ---------- */
 function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
-function closeSheet(){ $('backdrop').hidden=true; }
+function closeSheet(){ $('backdrop').hidden=true; if(S.reloadWhenClosed) location.reload(); }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeSheet(); });
 
@@ -526,7 +528,7 @@ function copy(text,ok){ try{ navigator.clipboard.writeText(text).then(function()
 $('inv-link').onclick=function(){ copy(invite(),'Invite link copied. Send it to your partner.'); };
 $('inv-copy').onclick=function(){ copy(prettyCode(S.hid),'Access code copied.'); };
 $('open-settings').onclick=function(){
-  $('se-me').value=rawName(S.me); $('se-them').value=rawName(other(S.me)); $('se-cur').value=S.settings.currency||'EUR'; $('inv-code').textContent=prettyCode(S.hid);
+  $('se-me').value=rawName(S.me); $('se-them').value=rawName(other(S.me)); $('se-cur').value=S.settings.currency||'EUR'; $('inv-code').textContent=prettyCode(S.hid); $('ver').textContent='Version '+APP_VERSION;
   armDelete($('leave'),'Leave on this phone',function(){ closeSheet(); leave(''); });
   $('leave').dataset.armedLabel='Tap again to leave'; openSheet('sheet-settings');
 };
@@ -1012,7 +1014,19 @@ function start(){
     if(linked&&linked!==ls('tab-hid')){ try{ localStorage.removeItem('tab-me'); }catch(e){} }
     if(hid) enter(hid); else render();
   });
-  if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(function(){});
+  // Updates: each release changes sw.js. The phone checks for a new one every time the app comes to
+  // the front, and when a new one takes over the page reloads itself once, so nobody is left on an old version.
+  if('serviceWorker' in navigator&&location.protocol==='https:'){
+    var hadWorker=!!navigator.serviceWorker.controller, reloaded=false;
+    navigator.serviceWorker.addEventListener('controllerchange',function(){
+      if(!hadWorker||reloaded) return; reloaded=true;
+      if($('backdrop').hidden) location.reload(); else S.reloadWhenClosed=true;   // never reload under a half-filled form
+    });
+    navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
+      reg.update().catch(function(){});
+      document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') reg.update().catch(function(){}); });
+    }).catch(function(){});
+  }
 }
 start();
 </script>
