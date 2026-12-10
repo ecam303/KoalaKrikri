@@ -196,6 +196,25 @@ textarea{min-height:180px;resize:vertical}
     </div>
   </section>
 
+  <!-- TRIP -->
+  <section id="tab-trip" hidden>
+    <div class="wrap">
+      <div class="slab">
+        <span class="eyebrow">Trip balance</span>
+        <h2 id="tr-line"></h2>
+        <div class="big num" id="tr-amt"></div>
+        <div>
+          <div class="bar" id="tr-bar" role="img" aria-label="Who has paid on the trip"></div>
+          <div class="legend num" id="tr-legend" style="margin-top:8px"></div>
+        </div>
+        <div class="legend num" id="tr-total"></div>
+        <div class="slabrow"><button class="btn small" type="button" id="tr-add">Add trip expense</button><button class="btn small line" type="button" id="tr-settle">Settle up</button></div>
+      </div>
+      <div class="head"><h3>Trip spending</h3><span class="meta num" id="tr-rate" style="padding-right:6px"></span></div>
+      <div id="tr-list"></div>
+    </div>
+  </section>
+
   <!-- NOTES -->
   <style>
   .notes{display:grid;gap:10px}
@@ -215,7 +234,7 @@ textarea{min-height:180px;resize:vertical}
 
 <style>
 nav{display:flex;background:var(--surface);border-top:1px solid var(--line)}
-nav a{flex:1;text-align:center;padding:12px 4px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:14px;border-top:3px solid transparent;margin-top:-1px}
+nav a{flex:1;text-align:center;padding:12px 4px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:13px;border-top:3px solid transparent;margin-top:-1px}
 nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--pa)}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--pa);color:#12262a;font-size:11px;line-height:18px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -232,6 +251,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
   <a href="#bills" data-tab="bills">Bills</a>
   <a href="#groceries" data-tab="groceries">Groceries<b class="badge" id="bd-groceries" hidden></b></a>
   <a href="#calendar" data-tab="calendar">Calendar<b class="badge" id="bd-calendar" hidden></b></a>
+  <a href="#trip" data-tab="trip">Trip</a>
   <a href="#notes" data-tab="notes">Notes<b class="badge" id="bd-notes" hidden></b></a>
 </nav>
 
@@ -294,6 +314,29 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
     <button class="btn danger" type="button" id="e-del" hidden>Delete event</button>
   </form>
 
+  <form class="sheet" id="sheet-trip" hidden>
+    <h2 id="trip-h">Add trip expense</h2>
+    <div class="chips" id="trip-chips"></div>
+    <label for="t-title">What was it?<input type="text" id="t-title" maxlength="60" required autocomplete="off"></label>
+    <div class="two">
+      <label for="t-cur">Paid in<select id="t-cur"><option value="AUD">Australian dollars (A$)</option><option value="HOME">Euros</option></select></label>
+      <label for="t-amount">Amount paid<input type="text" id="t-amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
+    </div>
+    <div id="t-rate-box" class="panel" style="background:var(--bg);gap:6px;padding:12px">
+      <label for="t-rate" id="t-rate-label">Rate: what 1 A$ is worth<input type="text" id="t-rate" inputmode="decimal" autocomplete="off"></label>
+      <span id="t-rate-note" style="font-size:12px;color:var(--muted)"></span>
+      <span id="t-conv" class="num" style="font-weight:600"></span>
+    </div>
+    <div class="two">
+      <label for="t-by">Who paid?<select id="t-by"><option value="A"></option><option value="B"></option></select></label>
+      <label for="t-date">Date<input type="date" id="t-date" required></label>
+    </div>
+    <label for="t-share">Split<input type="range" id="t-share" min="0" max="100" step="5" value="50"></label>
+    <div class="split num"><span id="t-share-me"></span><span id="t-share-them"></span></div>
+    <div class="two"><button class="btn" type="submit">Save expense</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="t-del" hidden>Delete expense</button>
+  </form>
+
   <form class="sheet" id="sheet-settings" hidden>
     <h2>Household</h2>
     <div class="panel" style="background:var(--bg);gap:8px">
@@ -337,6 +380,9 @@ function computeNet(bills,settles){
   settles.forEach(function(s){ if(s.from==='A') net+=s.cents||0; else if(s.from==='B') net-=s.cents||0; });
   return net;
 }
+// Convert an amount in cents with an exchange rate, rounding to the nearest cent once.
+// The converted figure is what gets split; the original amount and rate are stored beside it.
+function convertCents(cents,rate){ return Math.round(cents*rate); }
 // Next due date for a repeating bill. anchor is the original day of month, so a bill due on the 31st
 // goes 31 Jan, 28 Feb, 31 Mar instead of drifting to the 28th for good.
 function addInterval(due,recur,anchor){
@@ -377,12 +423,12 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var TABS=['bills','groceries','calendar','notes'];
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var TABS=['bills','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-function money(c){ var cur=(S.settings&&S.settings.currency)||'EUR';
+function money(c,code){ var cur=code||(S.settings&&S.settings.currency)||'EUR';
   try{ return new Intl.NumberFormat(undefined,{style:'currency',currency:cur}).format(c/100); }catch(e){ return (c/100).toFixed(2)+' '+cur; } }
 function shortDate(iso){ if(!iso) return ''; var p=iso.split('-').map(Number);
   return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
@@ -414,7 +460,7 @@ function armDelete(btn,label,run){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event'].forEach(function(s){ $(s).hidden=(s!==id); });
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
 function closeSheet(){ $('backdrop').hidden=true; }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
@@ -632,19 +678,21 @@ $('sheet-bill').addEventListener('submit',function(e){
   else { var ref=col('bills').doc(); d.series=ref.id; d.created=new Date().toISOString(); d.by=S.me; save(ref.set(d)); d.id=ref.id; if(d.paid) spawnNext(d); }
   closeSheet();
 });
-$('open-settle').onclick=function(){
-  var net=computeNet(S.bills,S.settles), st=$('st-from');
+// The household balance and the trip balance are kept apart, so settling one never touches the other.
+function openSettle(mode){
+  S.settleMode=mode; var net=mode==='trip'?tripNet():computeNet(S.bills,S.settles), st=$('st-from');
   st.options[0].textContent=nm('A')+' pay'+(S.me==='A'?'':'s')+' '+(S.me==='B'?'you':rawName('B'));
   st.options[1].textContent=nm('B')+' pay'+(S.me==='B'?'':'s')+' '+(S.me==='A'?'you':rawName('A'));
   st.value=net>0?'B':(net<0?'A':S.me);
   $('st-amount').value=net?(Math.abs(net)/100).toFixed(2):'';
   $('settle-hint').textContent=net?('Paying '+money(Math.abs(net))+' clears the balance. Change the amount for a part payment.'):'You are all square. You can still record a payment between you.';
   openSheet('sheet-settle');
-};
+}
+$('open-settle').onclick=function(){openSettle('home');};
 $('sheet-settle').addEventListener('submit',function(e){
   e.preventDefault(); var c=parseCents($('st-amount').value);
   if(c==null||c<=0){ toast('Enter the amount as a number, such as 25.00.'); return; }
-  save(col('settlements').add({from:$('st-from').value,cents:c,date:today(),created:new Date().toISOString(),by:S.me})); closeSheet();
+  save(col(S.settleMode==='trip'?'tripsettle':'settlements').add({from:$('st-from').value,cents:c,date:today(),created:new Date().toISOString(),by:S.me})); closeSheet();
 });
 
 /* ---------- groceries ---------- */
@@ -692,6 +740,117 @@ $('sheet-note').addEventListener('submit',function(e){
   if(S.editNote) save(dref('notes',S.editNote.id).update(d)); else save(col('notes').add(d));
   closeSheet();
 });
+
+/* ---------- trip expenses ---------- */
+// Trip items are always already paid. Each stores the amount converted into the household
+// currency (used for the split) plus the original amount, currency and rate it was converted at.
+function homeCur(){ return (S.settings&&S.settings.currency)||'EUR'; }
+function tripNet(){ return computeNet(S.trip.map(function(t){ return {paid:true,paidBy:t.paidBy,cents:t.cents,shareA:t.shareA}; }),S.tripsettle); }
+// Rough AUD to EUR figure, used only until a real rate has been fetched once on this phone.
+var DEFAULT_RATE=0.61, rateCache={};
+function lastRate(){ var r=parseFloat(ls('tab-aud-'+homeCur())); return r>0?r:DEFAULT_RATE; }
+// Daily reference rate (European Central Bank figures via the free Frankfurter service).
+// For today it asks for the latest published rate; for an earlier date, that day's rate.
+// Resolves to null when offline or the service is down, and the form then keeps an estimate.
+function fetchRate(day){
+  var key=(day>=today()?'latest':day)+'|'+homeCur();
+  if(rateCache[key]) return Promise.resolve(rateCache[key]);
+  return fetch('https://api.frankfurter.dev/v1/'+key.split('|')[0]+'?base=AUD&symbols='+homeCur())
+    .then(function(r){ return r.ok?r.json():null; })
+    .then(function(j){ var r=j&&j.rates&&j.rates[homeCur()]; if(!(r>0)) return null;
+      var o={rate:r,date:j.date}; rateCache[key]=o; if(day>=today()) ls('tab-aud-'+homeCur(),String(r)); return o; })
+    .catch(function(){ return null; });
+}
+function readRate(){ var r=parseFloat(String($('t-rate').value).replace(',','.')); return (r>0&&r<100)?r:null; }
+function tripCents(){ // amount in household currency, or null while the form is incomplete
+  var c=parseCents($('t-amount').value); if(c==null) return null;
+  if($('t-cur').value!=='AUD') return c;
+  var r=readRate(); return r==null?null:convertCents(c,r);
+}
+function tripLabels(){
+  var aud=$('t-cur').value==='AUD', c=parseCents($('t-amount').value), eur=tripCents(), v=+$('t-share').value, them=rawName(other(S.me));
+  $('t-rate-box').hidden=!aud;
+  $('t-conv').textContent=(aud&&c!=null&&eur!=null)?(money(c,'AUD')+' ≈ '+money(eur)):'';
+  var mineC=eur==null?null:Math.round(eur*v/100);
+  $('t-share-me').textContent='You '+v+'%'+(eur==null?'':' · '+money(mineC));
+  $('t-share-them').textContent=them+' '+(100-v)+'%'+(eur==null?'':' · '+money(eur-mineC));
+}
+// Fill the rate box from the service unless the person has typed their own rate.
+function loadRate(){
+  if($('t-cur').value!=='AUD'||S.rateTouched) return;
+  var req=++S.rateReq, day=$('t-date').value||today();
+  $('t-rate').value=String(lastRate()); $('t-rate-note').textContent='Estimate for now. Looking up the rate for '+shortDate(day)+'.'; tripLabels();
+  fetchRate(day).then(function(o){
+    if(req!==S.rateReq||S.rateTouched) return;   // a newer lookup or a typed rate wins
+    if(o){ $('t-rate').value=String(o.rate); $('t-rate-note').textContent='Reference rate published '+shortDate(o.date)+'. Change it if your bank gave a different one.'; }
+    else $('t-rate-note').textContent='Could not look up a rate (offline?). This is an estimate: change it if you know the real one.';
+    tripLabels();
+  });
+}
+['t-amount','t-share'].forEach(function(id){ $(id).addEventListener('input',tripLabels); });
+$('t-rate').addEventListener('input',function(){ S.rateTouched=true; $('t-rate-note').textContent='Using the rate you typed.'; tripLabels(); });
+$('t-cur').addEventListener('change',function(){ tripLabels(); loadRate(); });
+$('t-date').addEventListener('change',loadRate);
+chips('trip-chips','t-title',['Food','Transport','Stay','Activities','Other']);
+function openTrip(t){
+  S.editTrip=t||null; S.rateReq++; S.rateTouched=!!(t&&t.cur==='AUD');   // an existing expense keeps the rate it was saved with
+  $('trip-h').textContent=t?'Edit trip expense':'Add trip expense';
+  $('t-cur').options[1].textContent=homeCur()==='EUR'?'Euros (€)':homeCur();
+  $('t-rate-label').firstChild.textContent='Rate: what 1 A$ is worth in '+homeCur();
+  $('t-title').value=t?t.title:''; pressChip('trip-chips',t?t.title:'');
+  $('t-cur').value=t?(t.cur==='AUD'?'AUD':'HOME'):(ls('tab-tripcur')==='HOME'?'HOME':'AUD');
+  $('t-amount').value=t?(((t.cur==='AUD'?t.orig:t.cents)||0)/100).toFixed(2):'';
+  $('t-date').value=t?(t.paidOn||today()):today();
+  var by=$('t-by'); by.options[0].textContent=nm('A'); by.options[1].textContent=nm('B'); by.value=t?t.paidBy:S.me;
+  var a=t?(t.shareA==null?50:t.shareA):50; $('t-share').value=S.me==='A'?a:100-a;
+  if(t&&t.cur==='AUD'){ $('t-rate').value=String(t.rate); $('t-rate-note').textContent='Rate saved with this expense. Change it to re-convert.'; }
+  var del=$('t-del'); del.hidden=!t; if(t) armDelete(del,'Delete expense',function(){ save(dref('trip',t.id).delete()); closeSheet(); });
+  tripLabels(); loadRate(); openSheet('sheet-trip');
+}
+$('tr-add').onclick=function(){openTrip(null);}; $('tr-settle').onclick=function(){openSettle('trip');};
+$('sheet-trip').addEventListener('submit',function(e){
+  e.preventDefault(); var title=$('t-title').value.trim(), orig=parseCents($('t-amount').value), aud=$('t-cur').value==='AUD'; if(!title) return;
+  if(orig==null||orig<=0){ toast('Enter the amount as a number, such as 42.50.'); $('t-amount').focus(); return; }
+  var rate=aud?readRate():null;
+  if(aud&&rate==null){ toast('Enter the exchange rate as a number, such as 0.61.'); $('t-rate').focus(); return; }
+  var v=+$('t-share').value;
+  var d={title:title,cents:aud?convertCents(orig,rate):orig,shareA:S.me==='A'?v:100-v,paidBy:$('t-by').value,paidOn:$('t-date').value||today(),
+    cur:aud?'AUD':homeCur(),orig:orig,rate:rate};
+  ls('tab-tripcur',aud?'AUD':'HOME');
+  if(S.editTrip) save(dref('trip',S.editTrip.id).update(d));
+  else { d.created=new Date().toISOString(); d.by=S.me; save(col('trip').add(d)); }
+  closeSheet();
+});
+function renderTrip(){
+  var net=tripNet(), mine=S.me==='A'?net:-net, them=rawName(other(S.me)), pa=0, pb=0, audTotal=0;
+  $('tr-line').textContent=mine>0?(them+' owes you'):mine<0?('You owe '+them):(S.trip.length?'You are all square':'No trip spending yet');
+  $('tr-amt').textContent=money(Math.abs(mine));
+  S.trip.forEach(function(t){ if(t.paidBy==='A') pa+=t.cents||0; else if(t.paidBy==='B') pb+=t.cents||0; if(t.cur==='AUD') audTotal+=t.orig||0; });
+  var bar=$('tr-bar'), tot=pa+pb; bar.replaceChildren();
+  if(tot>0) bar.append(el('span',{class:'a',style:'width:'+(pa/tot*100)+'%'}),el('span',{class:'b',style:'width:'+(pb/tot*100)+'%'}));
+  $('tr-legend').replaceChildren(el('span',null,[el('i',{class:'dot a'}),nm('A')+' paid '+money(pa)]),el('span',null,[el('i',{class:'dot b'}),nm('B')+' paid '+money(pb)]));
+  $('tr-total').textContent='Trip total '+money(tot)+(audTotal?' · includes '+money(audTotal,'AUD'):'');
+  $('tr-rate').textContent='A$1 ≈ '+money(Math.round(lastRate()*100));
+  var rows=S.trip.map(function(t){ return {k:'t',date:t.paidOn||'',c:t.created||'',t:t}; })
+    .concat(S.tripsettle.map(function(x){ return {k:'s',date:x.date||'',c:x.created||'',s:x}; }))
+    .sort(function(x,y){ return y.date.localeCompare(x.date)||y.c.localeCompare(x.c); });
+  var box=$('tr-list');
+  if(!rows.length){ box.replaceChildren(el('p',{class:'empty',text:'Add what each of you pays while travelling. Amounts in Australian dollars are converted for you.'})); return; }
+  box.replaceChildren(el('ul',{class:'list'},rows.map(function(r){
+    if(r.k==='t'){ var t=r.t, sh=shares(t.cents||0,t.shareA==null?50:t.shareA), o=other(t.paidBy), owed=o==='A'?sh[0]:sh[1];
+      return el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+t.title,onclick:function(){openTrip(t);}},[
+        el('span',{class:'date',text:shortDate(t.paidOn)}),
+        el('span',null,[el('span',{class:'title',text:t.title}),
+          el('span',{class:'meta'},[el('span',{class:'who'},[el('i',{class:'dot '+(t.paidBy==='A'?'a':'b')}),nm(t.paidBy)+' paid']),'· '+(o===S.me?'your':rawName(o)+"'s")+' share '+money(owed)]),
+          t.cur==='AUD'?el('span',{class:'meta',text:money(t.orig||0,'AUD')+' at '+t.rate}):null]),
+        el('span',{class:'amt num',text:money(t.cents||0)})])); }
+    var x=r.s, del=el('button',{class:'x',type:'button'});
+    armDelete(del,'Remove',function(){ save(dref('tripsettle',x.id).delete()); });
+    return el('li',{class:'hist'},[el('span',{class:'date',text:shortDate(x.date)}),
+      el('span',null,[el('span',{class:'title',text:x.from===S.me?('You paid '+rawName(other(S.me))+' back'):(rawName(x.from)+' paid you back')}),el('span',{class:'meta'},['Settle-up',del])]),
+      el('span',{class:'amt num',text:money(x.cents||0)})]);
+  })));
+}
 
 /* ---------- calendar ---------- */
 var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -793,7 +952,7 @@ function updateBadges(){
 }
 
 /* ---------- routing and start ---------- */
-function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderNotes(); updateBadges(); }
+function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderTrip(); renderNotes(); updateBadges(); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') render(); });
 function route(){ var h=location.hash.slice(1); S.tab=TABS.indexOf(h)>=0?h:'bills'; render(); }
 window.addEventListener('hashchange',route);
@@ -815,7 +974,7 @@ function enter(hid){
     if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
     S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
   },dead));
-  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events']].forEach(function(p){
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
     },dead));
@@ -825,7 +984,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[];
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[];
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
