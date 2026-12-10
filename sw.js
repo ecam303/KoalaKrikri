@@ -1,5 +1,5 @@
 // Network first, so a new version always wins when online; the cached copy only opens the app with no signal.
-const CACHE = "household-tab-v9";
+const CACHE = "household-tab-v10";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
