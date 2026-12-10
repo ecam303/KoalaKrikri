@@ -23,8 +23,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--pb);outline-offset:
 [hidden]{display:none!important}
 /* The couple's own photo sits behind everything at half strength; cards stay solid so text stays readable. */
 body::before{content:"";position:fixed;inset:0;background:url(bg.jpg) center/cover no-repeat;opacity:.5;pointer-events:none;z-index:0}
-/* The Trip tab swaps in its own photo, at the same half strength. */
-body.trip::before{background-image:url(bg-trip.jpg)}
+/* Some tabs swap in their own photo, at the same half strength. The current tab is set on <body data-bg>. */
+body[data-bg="trip"]::before{background-image:url(bg-trip.jpg)}
+body[data-bg="groceries"]::before{background-image:url(bg-groceries.jpg)}
 body>*{position:relative;z-index:1}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -483,7 +484,7 @@ function gate(){
   else if(!S.settingsReady) msg('Opening your tab',S.slow?"Your data can't be reached yet. Check your connection; this page keeps trying.":'Fetching your bills, groceries and notes.');
   else if(!S.me){ who.hidden=false; $('who-a').textContent=rawName('A'); $('who-b').textContent=rawName('B'); }
   else ready=true;
-  document.body.classList.toggle('trip',ready&&S.tab==='trip');
+  document.body.dataset.bg=ready?S.tab:'';
   $('nav').hidden=!ready; $('open-settings').hidden=!ready;
   TABS.forEach(function(t){ $('tab-'+t).hidden=!(ready&&S.tab===t); });
   document.querySelectorAll('nav a').forEach(function(a){ if(a.dataset.tab===S.tab) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
