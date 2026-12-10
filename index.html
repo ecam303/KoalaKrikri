@@ -25,7 +25,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--pb);outline-offset:
 body::before{content:"";position:fixed;inset:0;background:url(bg.jpg) center/cover no-repeat;opacity:.5;pointer-events:none;z-index:0}
 /* Some tabs swap in their own photo, at the same half strength. The current tab is set on <body data-bg>. */
 body[data-bg="trip"]::before{background-image:url(bg-trip.jpg)}
-body[data-bg="groceries"]::before{background-image:url(bg-groceries.jpg)}
+body[data-bg="groceries"]::before{background-image:url(bg-picnic.jpg)}
+body[data-bg="calendar"]::before{background-image:url(bg-calendar.jpg)}
 body>*{position:relative;z-index:1}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
