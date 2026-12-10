@@ -51,7 +51,7 @@ main{flex:1;min-height:0;overflow-y:auto;padding:16px 16px 28px}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
 .panel h2{font-size:22px}.panel p{margin:0;color:var(--muted)}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
-input[type=text],input[type=date],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%;min-width:0}
+input[type=text],input[type=date],input[type=time],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%;min-width:0}
 textarea{min-height:180px;resize:vertical}
 .btn{background:var(--ink);color:var(--bg);border:0;border-radius:10px;padding:12px 16px;font-weight:600}
 .btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
@@ -104,7 +104,9 @@ textarea{min-height:180px;resize:vertical}
   .bar span{display:block;min-width:0}.bar .a,.dot.a{background:var(--pa)}.bar .b,.dot.b{background:var(--pb)}
   .legend{display:flex;justify-content:space-between;gap:12px;font-size:13px;flex-wrap:wrap}
   .legend span{display:flex;align-items:center;gap:6px}.dot{width:10px;height:10px;border-radius:50%;flex:none}
-  .slab .btn{background:var(--slab-ink);color:#12262a;align-self:flex-start}
+  .slab .btn{background:var(--slab-ink);color:#12262a}
+  .slabrow{display:flex;gap:8px;flex-wrap:wrap}
+  .slab .btn.line{background:none;color:var(--slab-ink);border:1px solid rgba(255,255,255,.4)}
   .head{display:flex;align-items:center;justify-content:space-between;gap:10px;background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:12px;padding:8px 8px 8px 14px;min-height:52px}
   .head h3{font-size:20px}
   .list{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -132,7 +134,7 @@ textarea{min-height:180px;resize:vertical}
           <div class="bar" id="bar" role="img" aria-label="Who has paid bills this month"></div>
           <div class="legend num" id="legend" style="margin-top:8px"></div>
         </div>
-        <button class="btn small" type="button" id="open-settle">Settle up</button>
+        <div class="slabrow"><button class="btn small" type="button" id="add-exp">Add expense</button><button class="btn small line" type="button" id="open-settle">Settle up</button></div>
       </div>
       <div class="head"><h3>To pay</h3><button class="btn small" type="button" id="add-bill">Add bill</button></div>
       <div id="due-list"></div>
@@ -161,6 +163,37 @@ textarea{min-height:180px;resize:vertical}
     </div>
   </section>
 
+  <!-- CALENDAR -->
+  <style>
+  .cal{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .cal-head h3{font-size:19px}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+  .dow{font-size:11px;color:var(--muted);text-align:center;padding-bottom:4px}
+  .day{aspect-ratio:1;border:0;background:none;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;padding:0}
+  .day.today{box-shadow:inset 0 0 0 2px var(--pa)}
+  .day.sel{background:var(--ink);color:var(--bg)}
+  .dots{display:flex;gap:3px;height:6px}
+  .dots i,.key i{width:6px;height:6px;border-radius:50%;box-sizing:border-box;display:inline-block}
+  .d-bill{background:var(--bad)}.d-ev{background:var(--pb)}.d-proj{border:1.5px solid var(--bad)}
+  .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  .key span{display:flex;align-items:center;gap:5px}
+  li.hist{cursor:default}
+  </style>
+  <section id="tab-calendar" hidden>
+    <div class="wrap">
+      <div class="cal">
+        <div class="cal-head"><button class="ghost" type="button" id="cal-prev" aria-label="Previous month">‹</button><h3 id="cal-title"></h3><button class="ghost" type="button" id="cal-next" aria-label="Next month">›</button></div>
+        <div class="grid" id="cal-grid"></div>
+        <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span></div>
+      </div>
+      <div class="head"><h3 id="cal-day"></h3><button class="btn small" type="button" id="add-event">Add event</button></div>
+      <div id="cal-day-list"></div>
+      <div class="head"><h3>Coming up</h3></div>
+      <div id="cal-up"></div>
+    </div>
+  </section>
+
   <!-- NOTES -->
   <style>
   .notes{display:grid;gap:10px}
@@ -182,6 +215,10 @@ textarea{min-height:180px;resize:vertical}
 nav{display:flex;background:var(--surface);border-top:1px solid var(--line)}
 nav a{flex:1;text-align:center;padding:12px 4px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:14px;border-top:3px solid transparent;margin-top:-1px}
 nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--pa)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--pa);color:#12262a;font-size:11px;line-height:18px;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chipbtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+.chipbtn[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 body>.backdrop{position:fixed;inset:0;background:rgba(8,16,18,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5}
 .sheet{background:var(--surface);width:100%;max-width:560px;max-height:92%;overflow-y:auto;border-radius:18px 18px 0 0;padding:20px 16px 24px;display:flex;flex-direction:column;gap:12px}
 .sheet h2{font-size:22px}
@@ -191,13 +228,15 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
 </style>
 <nav id="nav" hidden aria-label="Sections">
   <a href="#bills" data-tab="bills">Bills</a>
-  <a href="#groceries" data-tab="groceries">Groceries</a>
-  <a href="#notes" data-tab="notes">Notes</a>
+  <a href="#groceries" data-tab="groceries">Groceries<b class="badge" id="bd-groceries" hidden></b></a>
+  <a href="#calendar" data-tab="calendar">Calendar<b class="badge" id="bd-calendar" hidden></b></a>
+  <a href="#notes" data-tab="notes">Notes<b class="badge" id="bd-notes" hidden></b></a>
 </nav>
 
 <div class="backdrop" id="backdrop" hidden>
   <form class="sheet" id="sheet-bill" hidden>
     <h2 id="bill-h">Add bill</h2>
+    <div class="chips" id="bill-chips"></div>
     <label for="b-title">What is it for?<input type="text" id="b-title" maxlength="60" required placeholder="Electricity" autocomplete="off"></label>
     <div class="two">
       <label for="b-amount">Amount<input type="text" id="b-amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
@@ -225,6 +264,32 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
     <label for="n-body">Note<textarea id="n-body" maxlength="8000"></textarea></label>
     <div class="two"><button class="btn" type="submit">Save note</button><button class="btn alt" type="button" data-close>Cancel</button></div>
     <button class="btn danger" type="button" id="n-del" hidden>Delete note</button>
+  </form>
+
+  <form class="sheet" id="sheet-exp" hidden>
+    <h2>Add expense</h2>
+    <p style="margin:0;color:var(--muted)">Something already paid for that you are splitting.</p>
+    <div class="chips" id="exp-chips"></div>
+    <label for="x-title">What was it?<input type="text" id="x-title" maxlength="60" required autocomplete="off"></label>
+    <div class="two">
+      <label for="x-amount">Amount paid<input type="text" id="x-amount" inputmode="decimal" required placeholder="0.00" autocomplete="off"></label>
+      <label for="x-by">Who paid?<select id="x-by"><option value="A"></option><option value="B"></option></select></label>
+    </div>
+    <label for="x-share">Split<input type="range" id="x-share" min="0" max="100" step="5" value="50"></label>
+    <div class="split num"><span id="x-share-me"></span><span id="x-share-them"></span></div>
+    <div class="two"><button class="btn" type="submit">Save expense</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+  </form>
+
+  <form class="sheet" id="sheet-event" hidden>
+    <h2 id="ev-h">Add event</h2>
+    <label for="e-title">What is happening?<input type="text" id="e-title" maxlength="80" required autocomplete="off"></label>
+    <div class="two">
+      <label for="e-date">Date<input type="date" id="e-date" required></label>
+      <label for="e-time">Time (optional)<input type="time" id="e-time"></label>
+    </div>
+    <label for="e-note">Note (optional)<input type="text" id="e-note" maxlength="200" autocomplete="off"></label>
+    <div class="two"><button class="btn" type="submit">Save event</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="e-del" hidden>Delete event</button>
   </form>
 
   <form class="sheet" id="sheet-settings" hidden>
@@ -310,8 +375,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],tab:'bills',allHist:false,editBill:null,editNote:null};
-var TABS=['bills','groceries','notes'];
+  bills:[],groc:[],notes:[],settles:[],events:[],cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var TABS=['bills','groceries','calendar','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -347,7 +412,7 @@ function armDelete(btn,label,run){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings'].forEach(function(s){ $(s).hidden=(s!==id); });
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
 function closeSheet(){ $('backdrop').hidden=true; }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
@@ -506,7 +571,7 @@ $('b-share').addEventListener('input',shareLabels); $('b-amount').addEventListen
 function openBill(b){
   S.editBill=b||null;
   $('bill-h').textContent=b?'Edit bill':'Add bill';
-  $('b-title').value=b?b.title:''; $('b-amount').value=b?((b.cents||0)/100).toFixed(2):'';
+  $('b-title').value=b?b.title:''; pressChip('bill-chips',b?b.title:''); $('b-amount').value=b?((b.cents||0)/100).toFixed(2):'';
   $('b-due').value=b?(b.due||''):today(); $('b-recur').value=b?(b.recur||'none'):'none';
   var a=b?(b.shareA==null?50:b.shareA):50; $('b-share').value=S.me==='A'?a:100-a;
   var st=$('b-status'); st.options[1].textContent=nm('A')+' paid it'; st.options[2].textContent=nm('B')+' paid it';
@@ -515,7 +580,41 @@ function openBill(b){
   if(b) armDelete(del,'Delete bill',function(){ save(dref('bills',b.id).delete()); closeSheet(); });
   shareLabels(); openSheet('sheet-bill');
 }
+function chips(boxId,inputId,names){
+  var box=$(boxId);
+  box.replaceChildren.apply(box,names.map(function(n){
+    return el('button',{class:'chipbtn',type:'button','aria-pressed':'false',text:n,onclick:function(){
+      box.querySelectorAll('.chipbtn').forEach(function(c){ c.setAttribute('aria-pressed',c.textContent===n?'true':'false'); });
+      var inp=$(inputId); if(n==='Other'){ inp.value=''; inp.focus(); } else inp.value=n;
+    }});
+  }));
+}
+function pressChip(boxId,value){ $(boxId).querySelectorAll('.chipbtn').forEach(function(c){ c.setAttribute('aria-pressed',c.textContent===value?'true':'false'); }); }
+chips('bill-chips','b-title',['Apothiki','Electricity','Water','Other']);
+chips('exp-chips','x-title',['Groceries','Eating out','Household','Other']);
 $('add-bill').onclick=function(){openBill(null);};
+
+/* ---------- expenses: already paid, so no due date and no repeat ---------- */
+function expLabels(){
+  var v=+$('x-share').value, c=parseCents($('x-amount').value), them=rawName(other(S.me)), mineC=c==null?null:Math.round(c*v/100);
+  $('x-share-me').textContent='You '+v+'%'+(c==null?'':' · '+money(mineC));
+  $('x-share-them').textContent=them+' '+(100-v)+'%'+(c==null?'':' · '+money(c-mineC));
+}
+$('x-share').addEventListener('input',expLabels); $('x-amount').addEventListener('input',expLabels);
+$('add-exp').onclick=function(){
+  $('x-title').value='Groceries'; pressChip('exp-chips','Groceries'); $('x-amount').value=''; $('x-share').value=50;
+  var by=$('x-by'); by.options[0].textContent=nm('A'); by.options[1].textContent=nm('B'); by.value=S.me;
+  expLabels(); openSheet('sheet-exp'); $('x-amount').focus();
+};
+$('sheet-exp').addEventListener('submit',function(e){
+  e.preventDefault(); var title=$('x-title').value.trim(), cents=parseCents($('x-amount').value); if(!title) return;
+  if(cents==null||cents<=0){ toast('Enter the amount as a number, such as 42.50.'); $('x-amount').focus(); return; }
+  var v=+$('x-share').value, ref=col('bills').doc();
+  // Stored as a bill that is already paid, so it feeds the same balance and history as everything else.
+  save(ref.set({title:title,cents:cents,shareA:S.me==='A'?v:100-v,due:'',recur:'none',anchor:null,paid:true,paidBy:$('x-by').value,
+    paidOn:today(),kind:'expense',series:ref.id,created:new Date().toISOString(),by:S.me}));
+  closeSheet();
+});
 $('sheet-bill').addEventListener('submit',function(e){
   e.preventDefault();
   var title=$('b-title').value.trim(), cents=parseCents($('b-amount').value);
@@ -590,8 +689,108 @@ $('sheet-note').addEventListener('submit',function(e){
   closeSheet();
 });
 
+/* ---------- calendar ---------- */
+var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+function iso(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function addDays(s,n){ var p=s.split('-').map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10); }
+function longDate(s){ var p=s.split('-').map(Number); return new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'}); }
+// Everything dated between two days: unpaid bills on their due date, our own events, and
+// "expected" future dates of repeating bills. Only the next repeat exists as a real bill, so the
+// later ones are worked out here for display and are never saved.
+function calItems(from,to){
+  var map={}; function put(d,x){ (map[d]=map[d]||[]).push(x); }
+  S.bills.forEach(function(b){
+    if(b.paid||!b.due) return;
+    if(b.due>=from&&b.due<=to) put(b.due,{k:'bill',b:b});
+    if(b.recur&&b.recur!=='none'){ var d=b.due; for(var i=0;i<120;i++){ d=addInterval(d,b.recur,b.anchor); if(!d||d>to) break; if(d>=from) put(d,{k:'proj',b:b}); } }
+  });
+  S.events.forEach(function(e){ if(e.date&&e.date>=from&&e.date<=to) put(e.date,{k:'ev',e:e}); });
+  return map;
+}
+function calRow(x,date,showDate){
+  if(x.k==='ev'){ var e=x.e;
+    return el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+e.title,onclick:function(){openEvent(e);}},[
+      el('span',{class:'date',text:showDate?shortDate(date):(e.time||'All day')}),
+      el('span',null,[el('span',{class:'title',text:e.title}),
+        el('span',{class:'meta'},[el('i',{class:'dot '+(e.by==='B'?'b':'a')}),[showDate&&e.time,e.note,'added by '+nm(e.by==='B'?'B':'A').toLowerCase()].filter(Boolean).join(' · ')])]),
+      el('span')])); }
+  var b=x.b, inner=[
+    el('span',{class:'date',text:showDate?shortDate(date):'Bill'}),
+    el('span',null,[el('span',{class:'title',text:b.title}),
+      el('span',{class:'meta',text:(x.k==='proj'?'Expected, '+recurText(b.recur).toLowerCase():(date<today()?'Overdue':'Bill due'))+' · '+splitText(b)})]),
+    el('span',{class:'amt num',text:money(b.cents||0)})];
+  if(x.k==='proj') return el('li',{class:'hist'},inner);
+  return el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+b.title,onclick:function(){openBill(b);}},inner));
+}
+function renderCal(){
+  var t=today();
+  if(!S.cal) S.cal={y:+t.slice(0,4),m:+t.slice(5,7)-1,sel:t};
+  var y=S.cal.y, m=S.cal.m, last=new Date(y,m+1,0).getDate(), items=calItems(iso(y,m,1),iso(y,m,last));
+  $('cal-title').textContent=new Date(y,m,1).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  var grid=$('cal-grid'); grid.replaceChildren.apply(grid,DOW.map(function(d){ return el('span',{class:'dow',text:d}); }));
+  var lead=(new Date(y,m,1).getDay()+6)%7;   // weeks start on Monday
+  for(var i=0;i<lead;i++) grid.append(el('span'));
+  for(var d=1;d<=last;d++){ (function(di){
+    var its=items[di]||[], k={}; its.forEach(function(x){ k[x.k]=1; });
+    grid.append(el('button',{class:'day'+(di===t?' today':'')+(di===S.cal.sel?' sel':''),type:'button',
+      'aria-label':longDate(di)+(its.length?', '+its.length+(its.length>1?' items':' item'):''),
+      onclick:function(){ S.cal.sel=di; renderCal(); }},
+      [el('span',{text:String(+di.slice(8))}),el('span',{class:'dots'},[k.bill&&el('i',{class:'d-bill'}),k.proj&&el('i',{class:'d-proj'}),k.ev&&el('i',{class:'d-ev'})])]));
+  })(iso(y,m,d)); }
+  $('cal-day').textContent=longDate(S.cal.sel);
+  var sel=calItems(S.cal.sel,S.cal.sel)[S.cal.sel]||[], box=$('cal-day-list');
+  if(!sel.length) box.replaceChildren(el('p',{class:'empty',text:'Nothing on this day.'}));
+  else box.replaceChildren(el('ul',{class:'list'},sel.map(function(x){ return calRow(x,S.cal.sel,false); })));
+  // Coming up: anything overdue first, then the next 60 days.
+  var up=[], map=calItems('0000-00-00',addDays(t,60));
+  Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ if(dk>=t||x.k==='bill') up.push([dk,x]); }); });
+  up.sort(function(a,b){ return a[0].localeCompare(b[0])||String(a[1].k==='ev'&&a[1].e.time||'').localeCompare(String(b[1].k==='ev'&&b[1].e.time||'')); });
+  var ub=$('cal-up');
+  if(!up.length) ub.replaceChildren(el('p',{class:'empty',text:'No bills due and no events in the next two months.'}));
+  else ub.replaceChildren(el('ul',{class:'list'},up.slice(0,10).map(function(u){ return calRow(u[1],u[0],true); })));
+}
+function shiftMonth(n){ var d=new Date(S.cal.y,S.cal.m+n,1); S.cal.y=d.getFullYear(); S.cal.m=d.getMonth(); renderCal(); }
+$('cal-prev').onclick=function(){shiftMonth(-1);}; $('cal-next').onclick=function(){shiftMonth(1);};
+function openEvent(e){
+  S.editEvent=e||null; $('ev-h').textContent=e?'Edit event':'Add event';
+  $('e-title').value=e?e.title:''; $('e-date').value=e?e.date:(S.cal?S.cal.sel:today()); $('e-time').value=e?(e.time||''):''; $('e-note').value=e?(e.note||''):'';
+  var del=$('e-del'); del.hidden=!e; if(e) armDelete(del,'Delete event',function(){ save(dref('events',e.id).delete()); closeSheet(); });
+  openSheet('sheet-event');
+}
+$('add-event').onclick=function(){openEvent(null);};
+$('sheet-event').addEventListener('submit',function(ev){
+  ev.preventDefault(); var title=$('e-title').value.trim(), date=$('e-date').value; if(!title||!date) return;
+  var d={title:title,date:date,time:$('e-time').value||'',note:$('e-note').value.trim()};
+  if(S.editEvent) save(dref('events',S.editEvent.id).update(d));
+  else { d.created=new Date().toISOString(); d.by=S.me; save(col('events').add(d)); }
+  S.cal.sel=date; S.cal.y=+date.slice(0,4); S.cal.m=+date.slice(5,7)-1; closeSheet(); renderCal();
+});
+
+/* ---------- "new from your partner" badges ---------- */
+// Each phone remembers when it last looked at a tab. Anything the other person added after that
+// counts as new: it shows as a number on the tab, plus a short message if the app is open.
+var STAMPS={
+  groceries:function(){ return S.groc.map(function(i){ return [i.by,i.created]; }); },
+  notes:function(){ return S.notes.map(function(n){ return [n.by,n.updated]; }); },
+  calendar:function(){ return S.events.map(function(e){ return [e.by,e.created]; }); }
+};
+var PLACE={groceries:'the grocery list',notes:'Notes',calendar:'the calendar'}, prevUnread={};
+function updateBadges(){
+  var s={}, now=new Date().toISOString(), changed=false, them=other(S.me);
+  try{ s=JSON.parse(ls('tab-seen')||'{}')||{}; }catch(e){ s={}; }
+  Object.keys(STAMPS).forEach(function(t){
+    if(!s[t]){ s[t]=now; changed=true; }   // first visit on this phone: existing items are not "new"
+    var n=STAMPS[t]().filter(function(x){ return x[0]===them&&String(x[1])>s[t]; }).length;
+    if(n&&S.tab===t&&document.visibilityState==='visible'){ s[t]=now; changed=true; n=0; }
+    if(prevUnread[t]!==undefined&&n>prevUnread[t]) toast(rawName(them)+' added something to '+PLACE[t]+'.');
+    prevUnread[t]=n; var b=$('bd-'+t); b.hidden=!n; b.textContent=String(n);
+  });
+  if(changed) ls('tab-seen',JSON.stringify(s));
+}
+
 /* ---------- routing and start ---------- */
-function render(){ if(!gate()) return; renderBills(); renderGroc(); renderNotes(); }
+function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderNotes(); updateBadges(); }
+document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') render(); });
 function route(){ var h=location.hash.slice(1); S.tab=TABS.indexOf(h)>=0?h:'bills'; render(); }
 window.addEventListener('hashchange',route);
 
@@ -612,7 +811,7 @@ function enter(hid){
     if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
     S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
   },dead));
-  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles']].forEach(function(p){
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
     },dead));
@@ -622,7 +821,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[];
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[];
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
