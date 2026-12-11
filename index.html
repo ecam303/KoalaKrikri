@@ -236,12 +236,12 @@ textarea{min-height:180px;resize:vertical}
         <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span><span class="cyk" hidden><i class="k-pd"></i>Period</span><span class="cyk" hidden><i class="k-pp"></i>Period expected</span><span class="cyk" hidden><i class="k-ov"></i>Ovulation window</span></div>
         <button class="ghost" type="button" id="cyc-on" hidden style="align-self:flex-start">Add cycle tracking</button>
       </div>
-      <div class="panel" id="cyc-card" hidden></div>
       <div class="head"><h3 id="cal-day"></h3><button class="btn small" type="button" id="add-event">Add event</button></div>
       <div id="cyc-day" hidden><span class="meta" id="cyc-day-text"></span><button class="btn alt small" type="button" id="cyc-mark"></button></div>
       <div id="cal-day-list"></div>
       <div class="head"><h3>Coming up</h3></div>
       <div id="cal-up"></div>
+      <div class="panel" id="cyc-card" hidden></div>
     </div>
   </section>
 
@@ -586,7 +586,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='14';   // shown under Household, so two phones can be compared
+var APP_VERSION='15';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
