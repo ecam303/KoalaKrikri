@@ -435,7 +435,6 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
 
   <form class="sheet" id="sheet-cycle" hidden>
     <h2>Cycle tracking</h2>
-    <p style="margin:0;color:var(--muted)">Dates are estimates worked out from the period days you mark. This is not a medical tool and should not be used for contraception.</p>
     <label for="cy-share" style="flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--ink)"><input type="checkbox" id="cy-share" style="width:20px;height:20px"><span id="cy-share-l"></span></label>
     <p style="margin:0;color:var(--muted);font-size:13px">The dates are stored with your household, like everything else in the app. This switch only controls whether they are displayed on the other phone.</p>
     <div class="two"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
@@ -587,7 +586,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='13';   // shown under Household, so two phones can be compared
+var APP_VERSION='14';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1216,7 +1215,6 @@ function renderCycle(){
     kids.push(el('p',{style:'font-size:13px',text:st.cycles?('Based on '+who+' average cycle of '+st.cycleLen+' days, from '+st.cycles+(st.cycles===1?' cycle':' cycles')+' logged. Periods average '+st.periodLen+' days.')
       :'Using a typical 28-day cycle for now. The estimate becomes '+who.replace('your','your own')+' once two periods are logged.'}));
   }
-  kids.push(el('p',{style:'font-size:12px',text:'Estimates only. Not a medical tool and not for contraception.'}));
   if(mine) kids.push(el('button',{class:'ghost',type:'button',style:'align-self:flex-start',text:'Cycle options',onclick:openCycleOpts}));
   card.replaceChildren.apply(card,kids);
   // selected day: its stage, and (for the owner) the button that marks or unmarks a period day
