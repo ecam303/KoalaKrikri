@@ -217,15 +217,28 @@ textarea{min-height:180px;resize:vertical}
   .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
   .key span{display:flex;align-items:center;gap:5px}
   li.hist{cursor:default}
+  /* Cycle marks tint the whole day cell, so they never get confused with the bill and event dots. */
+  .day.pd:not(.sel),.key .k-pd{background:color-mix(in srgb,var(--pb) 60%,transparent)}
+  .day.pp:not(.sel),.key .k-pp{outline:2px dashed var(--pb);outline-offset:-3px}
+  .day.ov:not(.sel),.key .k-ov{background:color-mix(in srgb,var(--pa) 65%,transparent)}
+  .key i.k-pd,.key i.k-pp,.key i.k-ov{width:12px;height:12px;border-radius:4px}
+  .key i.k-pp{outline-offset:-2px}
+  #cyc-card{gap:6px;border-left:5px solid var(--pb)}
+  #cyc-card .eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+  #cyc-card h3{font-size:20px}
+  #cyc-day{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
   </style>
   <section id="tab-calendar" hidden>
     <div class="wrap">
       <div class="cal">
         <div class="cal-head"><button class="ghost" type="button" id="cal-prev" aria-label="Previous month">‹</button><h3 id="cal-title"></h3><button class="ghost" type="button" id="cal-next" aria-label="Next month">›</button></div>
         <div class="grid" id="cal-grid"></div>
-        <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span></div>
+        <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span><span class="cyk" hidden><i class="k-pd"></i>Period</span><span class="cyk" hidden><i class="k-pp"></i>Period expected</span><span class="cyk" hidden><i class="k-ov"></i>Ovulation window</span></div>
+        <button class="ghost" type="button" id="cyc-on" hidden style="align-self:flex-start">Add cycle tracking</button>
       </div>
+      <div class="panel" id="cyc-card" hidden></div>
       <div class="head"><h3 id="cal-day"></h3><button class="btn small" type="button" id="add-event">Add event</button></div>
+      <div id="cyc-day" hidden><span class="meta" id="cyc-day-text"></span><button class="btn alt small" type="button" id="cyc-mark"></button></div>
       <div id="cal-day-list"></div>
       <div class="head"><h3>Coming up</h3></div>
       <div id="cal-up"></div>
@@ -415,8 +428,18 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
       <label for="g-saved">Saved so far<input type="text" id="g-saved" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
     </div>
     <label for="g-add" id="g-add-l">Add to it now<input type="text" id="g-add" inputmode="decimal" placeholder="0.00" autocomplete="off"></label>
+    <p id="g-est" style="margin:0;color:var(--muted);font-size:13px"></p>
     <div class="two"><button class="btn" type="submit">Save goal</button><button class="btn alt" type="button" data-close>Cancel</button></div>
     <button class="btn danger" type="button" id="g-del" hidden>Delete goal</button>
+  </form>
+
+  <form class="sheet" id="sheet-cycle" hidden>
+    <h2>Cycle tracking</h2>
+    <p style="margin:0;color:var(--muted)">Dates are estimates worked out from the period days you mark. This is not a medical tool and should not be used for contraception.</p>
+    <label for="cy-share" style="flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--ink)"><input type="checkbox" id="cy-share" style="width:20px;height:20px"><span id="cy-share-l"></span></label>
+    <p style="margin:0;color:var(--muted);font-size:13px">The dates are stored with your household, like everything else in the app. This switch only controls whether they are displayed on the other phone.</p>
+    <div class="two"><button class="btn" type="submit">Save</button><button class="btn alt" type="button" data-close>Cancel</button></div>
+    <button class="btn danger" type="button" id="cy-off">Turn off and delete cycle data</button>
   </form>
 
   <form class="sheet" id="sheet-settings" hidden>
@@ -480,6 +503,49 @@ function sumByCategory(rows,cats){
   });
   return {by:by,other:other,total:total};
 }
+// ---- cycle tracking ----
+function isoDiff(a,b){ var p=a.split('-').map(Number), q=b.split('-').map(Number); return Math.round((Date.UTC(p[0],p[1]-1,p[2])-Date.UTC(q[0],q[1]-1,q[2]))/864e5); }
+function isoAdd(s,n){ var p=s.split('-').map(Number); return new Date(Date.UTC(p[0],p[1]-1,p[2]+n)).toISOString().slice(0,10); }
+// Turn the marked period days into periods and averages.
+//  - Marked days at most 2 days apart belong to one period (so one forgotten day does not split it).
+//  - Cycle length = days from one period's first day to the next one's first day. Lengths outside
+//    15 to 60 days are ignored as almost certainly a period that was never logged.
+//  - Averages use the latest 6 cycles so the estimate follows recent changes. Until two periods
+//    have been logged, the textbook 28-day cycle and 5-day period are used.
+function cycleStats(days){
+  var d=days.slice().sort(), periods=[], has={};
+  d.forEach(function(x){ has[x]=1; var last=periods[periods.length-1];
+    if(last&&isoDiff(x,last.end)<=2) last.end=x; else periods.push({start:x,end:x}); });
+  var lens=[], plen=periods.map(function(p){ return isoDiff(p.end,p.start)+1; });
+  for(var i=1;i<periods.length;i++){ var L=isoDiff(periods[i].start,periods[i-1].start); if(L>=15&&L<=60) lens.push(L); }
+  function mean(a,def){ a=a.slice(-6); if(!a.length) return def; return Math.round(a.reduce(function(t,v){return t+v;},0)/a.length); }
+  // The newest period may still be under way, so its length only counts once a later one exists.
+  var pl=periods.length>1?mean(plen.slice(0,-1),5):(plen[0]>1?plen[0]:5);
+  return {periods:periods,has:has,cycleLen:mean(lens,28),periodLen:Math.max(1,Math.min(10,pl)),cycles:lens.length};
+}
+// Phase for one date. Ovulation is placed 14 days before the next period is due (the luteal phase
+// is the steadier half of the cycle), and shown as a 3-day window around that day.
+// Returns null before the first logged period. "late" means a period was due and none is marked.
+function cyclePhase(date,st,today){
+  var ps=st.periods, idx=-1; for(var i=0;i<ps.length;i++) if(ps[i].start<=date) idx=i;
+  if(idx<0) return null;
+  var p=ps[idx], next=ps[idx+1], L=next?isoDiff(next.start,p.start):st.cycleLen, off=isoDiff(date,p.start), predicted=false;
+  if(!next&&off>=L){ if(date<=today) return {phase:'late',day:off+1,predicted:true}; off=off%L; predicted=true; }   // later cycles are projections
+  var day=off+1, ov=Math.max(st.periodLen+2,L-14), logged=!!st.has[date];
+  var phase=logged?'period':(day<=st.periodLen?'period':(day<ov-1?'follicular':(day<=ov+1?'ovulation':'luteal')));
+  return {phase:phase,day:day,logged:logged,predicted:predicted||date>today||(phase==='period'&&!logged)};
+}
+// Savings goal estimate from dated top-ups [{d:'YYYY-MM-DD',c:cents}]. Pace = what was added over the
+// last 180 days, spread over the time since the first of those top-ups (never less than 30 days, so one
+// big first deposit is read as a month's saving rather than a day's). Returns null with nothing to go on.
+function goalEstimate(log,remaining,today){
+  var from=isoAdd(today,-180), recent=(log||[]).filter(function(x){ return x&&x.d>=from&&x.d<=today&&x.c>0; });
+  if(!recent.length||remaining<=0) return null;
+  var sum=recent.reduce(function(t,x){return t+x.c;},0), first=recent.map(function(x){return x.d;}).sort()[0];
+  var span=Math.max(30,isoDiff(today,first)), perMonth=sum/span*30;
+  if(perMonth<=0) return null;
+  return {perMonth:Math.round(perMonth),date:isoAdd(today,Math.ceil(remaining/perMonth*30)),topUps:recent.length};
+}
 // Next due date for a repeating bill. anchor is the original day of month, so a bill due on the 31st
 // goes 31 Jan, 28 Feb, 31 Mar instead of drifting to the 28th for good.
 function addInterval(due,recur,anchor){
@@ -520,8 +586,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='12';   // shown under Household, so two phones can be compared
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='13';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -558,7 +624,7 @@ function armDelete(btn,label,run){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip','sheet-bset','sheet-bcat','sheet-bitem','sheet-goal'].forEach(function(s){ $(s).hidden=(s!==id); });
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip','sheet-bset','sheet-bcat','sheet-bitem','sheet-goal','sheet-cycle'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
 function closeSheet(){ $('backdrop').hidden=true; if(S.reloadWhenClosed) location.reload(); }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
@@ -1018,7 +1084,8 @@ function renderBudget(){
     return el('li',null,el('button',{class:'brow',type:'button','aria-label':'Open '+g.name,onclick:function(){openGoal(g);}},[
       el('span',{class:'btop'},[el('span',{class:'title',text:g.name}),el('span',{class:'num',text:money(saved)+' of '+money(target)})]),
       progBar(saved,target,'goalb'),
-      el('span',{class:'meta num',text:saved>=target&&target>0?'Reached':(money(Math.max(0,target-saved))+' to go')})]));
+      el('span',{class:'meta num',text:saved>=target&&target>0?'Reached':(money(Math.max(0,target-saved))+' to go')}),
+      (saved<target)?el('span',{class:'meta',text:goalText(g)}):null]));
   })));
 
   // the month's rows
@@ -1079,9 +1146,16 @@ $('sheet-bitem').addEventListener('submit',function(e){
   closeSheet();
 });
 
+// "When will we get there?" from the dated top-ups stored with the goal.
+function goalText(g){
+  var est=goalEstimate(g.log,(g.target||0)-(g.saved||0),today());
+  if(!est) return 'Top it up with "Add to it now" and an estimated finish date appears here.';
+  var p=est.date.split('-').map(Number), when=new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  return 'On track for about '+when+', at roughly '+money(est.perMonth)+' a month'+(est.topUps<3?' (early estimate)':'')+'.';
+}
 function openGoal(g){
   S.editGoal=g||null; $('goal-h').textContent=g?g.name:'Add savings goal'; $('g-name').value=g?g.name:''; $('g-target').value=g?fmtIn(g.target):''; $('g-saved').value=g?fmtIn(g.saved||0):'';
-  $('g-add').value=''; $('g-add-l').hidden=!g;
+  $('g-add').value=''; $('g-add-l').hidden=!g; $('g-est').textContent=(g&&(g.saved||0)<(g.target||0))?goalText(g):'';
   var del=$('g-del'); del.hidden=!g; if(g) armDelete(del,'Delete goal',function(){ save(dref('goals',g.id).delete()); closeSheet(); });
   openSheet('sheet-goal'); if(g) $('g-add').focus();
 }
@@ -1090,9 +1164,77 @@ $('sheet-goal').addEventListener('submit',function(e){
   e.preventDefault(); var name=$('g-name').value.trim(), target=parseCents($('g-target').value), saved=optCents($('g-saved').value), add=optCents($('g-add').value); if(!name) return;
   if(target==null||target<=0) return badNumber('g-target'); if(saved===undefined) return badNumber('g-saved'); if(add===undefined) return badNumber('g-add');
   var d={name:name,target:target,saved:(saved||0)+(add||0)};
+  // Each top-up is kept with its date (latest 200), which is what the finish-date estimate is worked out from.
+  // Typing a new "Saved so far" figure is a correction, not a top-up, so it is not logged.
+  var log=((S.editGoal&&S.editGoal.log)||[]).slice(); if(add>0) log.push({d:today(),c:add}); d.log=log.slice(-200);
   if(S.editGoal) save(dref('goals',S.editGoal.id).update(d)); else { d.created=new Date().toISOString(); save(col('goals').add(d)); }
   closeSheet();
 });
+
+/* ---------- cycle tracking (inside the calendar) ---------- */
+// Belongs to whoever switched it on. It is displayed on the other phone only if the owner allows it.
+var PHASE={period:'Period',follicular:'Follicular phase',ovulation:'Ovulation window',luteal:'Luteal phase',late:'Period expected'};
+function cycShown(){ var c=S.cyconf; return !!(c&&c.on&&(c.owner===S.me||c.share)); }
+function cycMine(){ var c=S.cyconf; return !!(c&&c.on&&c.owner===S.me); }
+function cycStats(){ return cycleStats(S.cycle.map(function(d){ return d.id; })); }
+function cycMark(di){   // tint and spoken label for one calendar cell
+  if(!cycShown()) return {cls:'',label:''};
+  var ph=cyclePhase(di,S._cyc||(S._cyc=cycStats()),today()); if(!ph) return {cls:'',label:''};
+  if(ph.phase==='period') return ph.logged?{cls:' pd',label:', period'}:{cls:' pp',label:', period expected'};
+  if(ph.phase==='ovulation') return {cls:' ov',label:', ovulation window (estimated)'};
+  return {cls:'',label:''};
+}
+function cycNextStart(st,t){   // first day the next period is expected, or the date it was due if it is late
+  var last=st.periods[st.periods.length-1]; if(!last) return null; return isoAdd(last.start,st.cycleLen);
+}
+function cycUpcoming(t){
+  if(!cycShown()) return []; var st=cycStats(), out=[], next=cycNextStart(st,t); if(!next) return out;
+  while(next<t) next=isoAdd(next,st.cycleLen);   // skip estimates already in the past
+  if(isoDiff(next,t)<=60) out.push([next,{k:'cyc',title:'Period expected'}]);
+  var ov=isoAdd(next,-15); if(ov>=t) out.push([ov,{k:'cyc',title:'Ovulation window starts'}]);
+  return out;
+}
+function renderCycle(){
+  S._cyc=null; var shown=cycShown(), mine=cycMine(), card=$('cyc-card'), t=today();
+  document.querySelectorAll('.cyk').forEach(function(k){ k.hidden=!shown; });
+  $('cyc-on').hidden=!!(S.cyconf&&S.cyconf.on);
+  card.hidden=!shown; $('cyc-day').hidden=!shown;
+  if(!shown) return;
+  var st=cycStats(), ph=cyclePhase(t,st,t), kids=[], who=mine?'your':(rawName(S.cyconf.owner)+"'s");
+  // In-app "new stage" notice: this phone remembers the last stage it showed and says so once when it changes.
+  var isNew=false;
+  if(mine&&ph){ var key=ph.phase+'|'+st.periods[st.periods.length-1].start, prev=ls('tab-cyc-phase');
+    if(prev!==key){ ls('tab-cyc-phase',key); if(prev){ ls('tab-cyc-new',t); toast('Cycle update: '+(ph.phase==='late'?'your period is expected about now':'you are now in '+(ph.phase==='period'?'your period':'the '+PHASE[ph.phase].toLowerCase()))+' (estimate).'); } }
+    isNew=ls('tab-cyc-new')===t; }
+  kids.push(el('span',{class:'eyebrow'},[mine?'Your cycle':rawName(S.cyconf.owner)+"'s cycle",isNew?el('span',{class:'chip warn',text:'New today'}):null]));
+  if(!ph){ kids.push(el('h3',{text:'No period marked yet'}),el('p',{text:mine?'Pick the day a period started in the calendar, then tap "Mark period day". Estimates appear after that.':'Nothing has been marked yet.'})); }
+  else {
+    kids.push(el('h3',{text:PHASE[ph.phase]+' · day '+ph.day}));
+    var next=cycNextStart(st,t), n=isoDiff(next,t);
+    kids.push(el('p',{text:n>0?('Next period expected around '+longDate(next)+' (in '+n+(n===1?' day':' days')+').')
+      :(n===0?'Next period expected today.':'A period was expected around '+longDate(next)+' ('+(-n)+(n===-1?' day':' days')+' ago). Mark the day it starts.')}));
+    kids.push(el('p',{style:'font-size:13px',text:st.cycles?('Based on '+who+' average cycle of '+st.cycleLen+' days, from '+st.cycles+(st.cycles===1?' cycle':' cycles')+' logged. Periods average '+st.periodLen+' days.')
+      :'Using a typical 28-day cycle for now. The estimate becomes '+who.replace('your','your own')+' once two periods are logged.'}));
+  }
+  kids.push(el('p',{style:'font-size:12px',text:'Estimates only. Not a medical tool and not for contraception.'}));
+  if(mine) kids.push(el('button',{class:'ghost',type:'button',style:'align-self:flex-start',text:'Cycle options',onclick:openCycleOpts}));
+  card.replaceChildren.apply(card,kids);
+  // selected day: its stage, and (for the owner) the button that marks or unmarks a period day
+  var sel=S.cal.sel, sp=cyclePhase(sel,st,t), marked=!!st.has[sel], btn=$('cyc-mark');
+  $('cyc-day-text').textContent=sp?(PHASE[sp.phase]+' · cycle day '+sp.day+(sp.predicted&&!sp.logged?' (estimated)':'')):'No cycle information for this day';
+  btn.hidden=!mine||sel>t; btn.textContent=marked?'Remove period day':'Mark period day';
+  btn.onclick=function(){ save(marked?dref('cycle',sel).delete():dref('cycle',sel).set({date:sel,by:S.me})); };
+}
+$('cyc-on').onclick=function(){ save(dref('cycleconf','main').set({on:true,owner:S.me,share:false})); };
+function openCycleOpts(){
+  $('cy-share').checked=!!(S.cyconf&&S.cyconf.share); $('cy-share-l').textContent='Show my cycle on '+rawName(other(S.me))+"'s phone too";
+  armDelete($('cy-off'),'Turn off and delete cycle data',function(){
+    S.cycle.forEach(function(d){ save(dref('cycle',d.id).delete()); }); save(dref('cycleconf','main').delete());
+    try{ localStorage.removeItem('tab-cyc-phase'); localStorage.removeItem('tab-cyc-new'); }catch(e){}
+    closeSheet(); });
+  openSheet('sheet-cycle');
+}
+$('sheet-cycle').addEventListener('submit',function(e){ e.preventDefault(); save(dref('cycleconf','main').update({share:$('cy-share').checked})); closeSheet(); });
 
 /* ---------- calendar ---------- */
 var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
@@ -1119,6 +1261,8 @@ function calRow(x,date,showDate){
       el('span',null,[el('span',{class:'title',text:e.title}),
         el('span',{class:'meta'},[el('i',{class:'dot '+(e.by==='B'?'b':'a')}),[showDate&&e.time,e.note,'added by '+nm(e.by==='B'?'B':'A').toLowerCase()].filter(Boolean).join(' · ')])]),
       el('span')])); }
+  if(x.k==='cyc') return el('li',{class:'hist'},[el('span',{class:'date',text:shortDate(date)}),
+    el('span',null,[el('span',{class:'title',text:x.title}),el('span',{class:'meta',text:'Cycle estimate'})]),el('span')]);
   var b=x.b, inner=[
     el('span',{class:'date',text:showDate?shortDate(date):'Bill'}),
     el('span',null,[el('span',{class:'title',text:b.title}),
@@ -1137,18 +1281,21 @@ function renderCal(){
   for(var i=0;i<lead;i++) grid.append(el('span'));
   for(var d=1;d<=last;d++){ (function(di){
     var its=items[di]||[], k={}; its.forEach(function(x){ k[x.k]=1; });
-    grid.append(el('button',{class:'day'+(di===t?' today':'')+(di===S.cal.sel?' sel':''),type:'button',
-      'aria-label':longDate(di)+(its.length?', '+its.length+(its.length>1?' items':' item'):''),
+    var cy=cycMark(di);
+    grid.append(el('button',{class:'day'+(di===t?' today':'')+(di===S.cal.sel?' sel':'')+cy.cls,type:'button',
+      'aria-label':longDate(di)+(its.length?', '+its.length+(its.length>1?' items':' item'):'')+cy.label,
       onclick:function(){ S.cal.sel=di; renderCal(); }},
       [el('span',{text:String(+di.slice(8))}),el('span',{class:'dots'},[k.bill&&el('i',{class:'d-bill'}),k.proj&&el('i',{class:'d-proj'}),k.ev&&el('i',{class:'d-ev'})])]));
   })(iso(y,m,d)); }
   $('cal-day').textContent=longDate(S.cal.sel);
+  renderCycle();
   var sel=calItems(S.cal.sel,S.cal.sel)[S.cal.sel]||[], box=$('cal-day-list');
   if(!sel.length) box.replaceChildren(el('p',{class:'empty',text:'Nothing on this day.'}));
   else box.replaceChildren(el('ul',{class:'list'},sel.map(function(x){ return calRow(x,S.cal.sel,false); })));
   // Coming up: anything overdue first, then the next 60 days.
   var up=[], map=calItems('0000-00-00',addDays(t,60));
   Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ if(dk>=t||x.k==='bill') up.push([dk,x]); }); });
+  cycUpcoming(t).forEach(function(u){ up.push(u); });
   up.sort(function(a,b){ return a[0].localeCompare(b[0])||String(a[1].k==='ev'&&a[1].e.time||'').localeCompare(String(b[1].k==='ev'&&b[1].e.time||'')); });
   var ub=$('cal-up');
   if(!up.length) ub.replaceChildren(el('p',{class:'empty',text:'No bills due and no events in the next two months.'}));
@@ -1216,8 +1363,9 @@ function enter(hid){
     if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
     S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
   },dead));
+  S.unsubs.push(dref('cycleconf','main').onSnapshot({includeMetadataChanges:true},function(d){ S.cyconf=d.exists?d.data():null; render(); },dead));
   S.unsubs.push(dref('budget','config').onSnapshot({includeMetadataChanges:true},function(d){ S.bconf=d.exists?d.data():{}; render(); },dead));
-  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals']].forEach(function(p){
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals'],['cycle','cycle']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
     },dead));
@@ -1227,7 +1375,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={};
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null;
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }

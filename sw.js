@@ -1,6 +1,6 @@
 // Network first, always re-checked with the server (no-cache), so a new version wins as soon as it is
 // published; the stored copy only opens the app when there is no signal.
-const CACHE = "household-tab-v12";
+const CACHE = "household-tab-v13";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", e => {
