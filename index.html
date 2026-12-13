@@ -214,6 +214,12 @@ textarea{min-height:180px;resize:vertical}
   .dots{display:flex;gap:3px;height:6px}
   .dots i,.key i{width:6px;height:6px;border-radius:50%;box-sizing:border-box;display:inline-block}
   .d-bill{background:var(--bad)}.d-ev{background:var(--accent)}.d-proj{border:1.5px solid var(--bad)}
+  /* To-dos are squares, so they read differently from the round bill and event dots: hollow = still to do, green = done. */
+  .dots i.d-todo,.key i.d-todo{border-radius:1.5px;border:1.5px solid var(--ink)}
+  .dots i.d-todo.dn{background:var(--pist);border-color:var(--ok)}
+  .dot.ab{background:var(--accent)}
+  .todo .tick{flex:none;padding:12px 4px 12px 10px}
+  .todo .hist{grid-template-columns:1fr;padding-left:6px}
   .key{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
   .key span{display:flex;align-items:center;gap:5px}
   li.hist{cursor:default}
@@ -233,10 +239,10 @@ textarea{min-height:180px;resize:vertical}
       <div class="cal">
         <div class="cal-head"><button class="ghost" type="button" id="cal-prev" aria-label="Previous month">‹</button><h3 id="cal-title"></h3><button class="ghost" type="button" id="cal-next" aria-label="Next month">›</button></div>
         <div class="grid" id="cal-grid"></div>
-        <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span><span class="cyk" hidden><i class="k-pd"></i>Period</span><span class="cyk" hidden><i class="k-pp"></i>Period expected</span><span class="cyk" hidden><i class="k-ov"></i>Ovulation window</span></div>
+        <div class="key"><span><i class="d-bill"></i>Bill due</span><span><i class="d-proj"></i>Expected repeat</span><span><i class="d-ev"></i>Event</span><span><i class="d-todo"></i>To do</span><span class="cyk" hidden><i class="k-pd"></i>Period</span><span class="cyk" hidden><i class="k-pp"></i>Period expected</span><span class="cyk" hidden><i class="k-ov"></i>Ovulation window</span></div>
         <button class="ghost" type="button" id="cyc-on" hidden style="align-self:flex-start">Add cycle tracking</button>
       </div>
-      <div class="head"><h3 id="cal-day"></h3><button class="btn small" type="button" id="add-event">Add event</button></div>
+      <div class="head"><h3 id="cal-day"></h3><button class="btn small" type="button" id="add-event">Add event or to-do</button></div>
       <div id="cyc-day" hidden><span class="meta" id="cyc-day-text"></span><button class="btn alt small" type="button" id="cyc-mark"></button></div>
       <div id="cal-day-list"></div>
       <div class="head"><h3>Coming up</h3></div>
@@ -354,7 +360,11 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
 
   <form class="sheet" id="sheet-event" hidden>
     <h2 id="ev-h">Add event</h2>
-    <label for="e-title">What is happening?<input type="text" id="e-title" maxlength="80" required autocomplete="off"></label>
+    <div class="two">
+      <label for="e-kind">Type<select id="e-kind"><option value="event">Event</option><option value="todo">To do</option></select></label>
+      <label for="e-who" id="e-who-l">Who is it for?<select id="e-who"><option value="A"></option><option value="B"></option><option value="AB">Both of us</option></select></label>
+    </div>
+    <label for="e-title"><span id="e-title-l">What is happening?</span><input type="text" id="e-title" maxlength="80" required autocomplete="off"></label>
     <div class="two">
       <label for="e-date">Date<input type="date" id="e-date" required></label>
       <label for="e-time">Time (optional)<input type="time" id="e-time"></label>
@@ -586,7 +596,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='15';   // shown under Household, so two phones can be compared
+var APP_VERSION='16';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1253,6 +1263,16 @@ function calItems(from,to){
   return map;
 }
 function calRow(x,date,showDate){
+  if(x.k==='ev'&&x.e.kind==='todo'){ var td=x.e, late=date<today()&&!td.done;
+    // A to-do: tick box on the left marks it done (either person can), the text opens it for editing.
+    var forWho=td.who==='AB'?'both of you':(td.who===S.me?'you':rawName(td.who==='B'?'B':'A'));
+    return el('li',{class:'groc todo'+(td.done?' done':'')},[
+      el('button',{class:'tick',type:'button',role:'checkbox','aria-checked':td.done?'true':'false','aria-label':(td.done?'Mark as not done: ':'Mark as done: ')+td.title,
+        onclick:function(){ save(dref('events',td.id).update({done:!td.done,doneOn:td.done?null:today()})); }},el('span',{class:'box',text:td.done?'✓':''})),
+      el('button',{class:'hist',type:'button','aria-label':'Edit '+td.title,onclick:function(){openEvent(td);}},
+        el('span',null,[el('span',{class:'title gtext',text:td.title}),
+          el('span',{class:'meta'},[el('i',{class:'dot '+(td.who==='B'?'b':td.who==='A'?'a':'ab')}),
+            ['To do for '+forWho,showDate?shortDate(date)+(late?' (overdue)':''):(late?'overdue':''),td.time,td.note].filter(Boolean).join(' · ')])]))]); }
   if(x.k==='ev'){ var e=x.e;
     return el('li',null,el('button',{class:'hist',type:'button','aria-label':'Edit '+e.title,onclick:function(){openEvent(e);}},[
       el('span',{class:'date',text:showDate?shortDate(date):(e.time||'All day')}),
@@ -1278,12 +1298,12 @@ function renderCal(){
   var lead=(new Date(y,m,1).getDay()+6)%7;   // weeks start on Monday
   for(var i=0;i<lead;i++) grid.append(el('span'));
   for(var d=1;d<=last;d++){ (function(di){
-    var its=items[di]||[], k={}; its.forEach(function(x){ k[x.k]=1; });
+    var its=items[di]||[], k={}; its.forEach(function(x){ k[(x.k==='ev'&&x.e.kind==='todo')?(x.e.done?'done':'todo'):x.k]=1; });
     var cy=cycMark(di);
     grid.append(el('button',{class:'day'+(di===t?' today':'')+(di===S.cal.sel?' sel':'')+cy.cls,type:'button',
       'aria-label':longDate(di)+(its.length?', '+its.length+(its.length>1?' items':' item'):'')+cy.label,
       onclick:function(){ S.cal.sel=di; renderCal(); }},
-      [el('span',{text:String(+di.slice(8))}),el('span',{class:'dots'},[k.bill&&el('i',{class:'d-bill'}),k.proj&&el('i',{class:'d-proj'}),k.ev&&el('i',{class:'d-ev'})])]));
+      [el('span',{text:String(+di.slice(8))}),el('span',{class:'dots'},[k.bill&&el('i',{class:'d-bill'}),k.proj&&el('i',{class:'d-proj'}),k.ev&&el('i',{class:'d-ev'}),k.todo&&el('i',{class:'d-todo'}),(k.done&&!k.todo)&&el('i',{class:'d-todo dn'})])]));
   })(iso(y,m,d)); }
   $('cal-day').textContent=longDate(S.cal.sel);
   renderCycle();
@@ -1292,7 +1312,7 @@ function renderCal(){
   else box.replaceChildren(el('ul',{class:'list'},sel.map(function(x){ return calRow(x,S.cal.sel,false); })));
   // Coming up: anything overdue first, then the next 60 days.
   var up=[], map=calItems('0000-00-00',addDays(t,60));
-  Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ if(dk>=t||x.k==='bill') up.push([dk,x]); }); });
+  Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ var todo=x.k==='ev'&&x.e.kind==='todo'; if(todo?!x.e.done:(dk>=t||x.k==='bill')) up.push([dk,x]); }); });
   cycUpcoming(t).forEach(function(u){ up.push(u); });
   up.sort(function(a,b){ return a[0].localeCompare(b[0])||String(a[1].k==='ev'&&a[1].e.time||'').localeCompare(String(b[1].k==='ev'&&b[1].e.time||'')); });
   var ub=$('cal-up');
@@ -1302,15 +1322,25 @@ function renderCal(){
 function shiftMonth(n){ var d=new Date(S.cal.y,S.cal.m+n,1); S.cal.y=d.getFullYear(); S.cal.m=d.getMonth(); renderCal(); }
 $('cal-prev').onclick=function(){shiftMonth(-1);}; $('cal-next').onclick=function(){shiftMonth(1);};
 function openEvent(e){
-  S.editEvent=e||null; $('ev-h').textContent=e?'Edit event':'Add event';
+  S.editEvent=e||null;
+  var who=$('e-who'); who.options[0].textContent=nm('A')==='You'?'Me':nm('A'); who.options[1].textContent=nm('B')==='You'?'Me':nm('B');
+  $('e-kind').value=(e&&e.kind==='todo')?'todo':'event'; who.value=(e&&e.who)||S.me; eventKind();
   $('e-title').value=e?e.title:''; $('e-date').value=e?e.date:(S.cal?S.cal.sel:today()); $('e-time').value=e?(e.time||''):''; $('e-note').value=e?(e.note||''):'';
-  var del=$('e-del'); del.hidden=!e; if(e) armDelete(del,'Delete event',function(){ save(dref('events',e.id).delete()); closeSheet(); });
+  var del=$('e-del'); del.hidden=!e; if(e) armDelete(del,e.kind==='todo'?'Delete to-do':'Delete event',function(){ save(dref('events',e.id).delete()); closeSheet(); });
   openSheet('sheet-event');
 }
+function eventKind(){   // switch the form's wording between an event and a to-do
+  var todo=$('e-kind').value==='todo', edit=!!S.editEvent;
+  $('ev-h').textContent=(edit?'Edit ':'Add ')+(todo?'to-do':'event'); $('e-who-l').hidden=!todo;
+  $('e-title-l').textContent=todo?'What needs doing?':'What is happening?';
+}
+$('e-kind').addEventListener('change',eventKind);
 $('add-event').onclick=function(){openEvent(null);};
 $('sheet-event').addEventListener('submit',function(ev){
   ev.preventDefault(); var title=$('e-title').value.trim(), date=$('e-date').value; if(!title||!date) return;
   var d={title:title,date:date,time:$('e-time').value||'',note:$('e-note').value.trim()};
+  var todo=$('e-kind').value==='todo', old=S.editEvent;
+  d.kind=todo?'todo':'event'; d.who=todo?$('e-who').value:null; d.done=todo?!!(old&&old.kind==='todo'&&old.done):false;
   if(S.editEvent) save(dref('events',S.editEvent.id).update(d));
   else { d.created=new Date().toISOString(); d.by=S.me; save(col('events').add(d)); }
   S.cal.sel=date; S.cal.y=+date.slice(0,4); S.cal.m=+date.slice(5,7)-1; closeSheet(); renderCal();
