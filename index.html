@@ -302,6 +302,43 @@ body>.backdrop{position:fixed;inset:0;background:rgba(8,16,18,.55);display:flex;
 input[type=range]{width:100%;accent-color:var(--accent)}
 body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-width:520px;background:var(--ink);color:var(--bg);padding:12px 14px;border-radius:12px;font-size:14px;z-index:9}
 </style>
+<style>
+@media (max-height:520px){
+  .top{padding:4px 12px;gap:8px}
+  .logo{width:24px;height:24px;border-radius:6px}
+  .brand{font-size:16px}
+  .sync{font-size:0;gap:0}                       /* keep the coloured dot, drop the word */
+  .ghost{padding:4px 8px;font-size:12px}
+  main{padding:8px 10px 12px}
+  .wrap{gap:8px}
+  .slab{padding:10px 12px;gap:6px;border-radius:14px}
+  .slab .eyebrow{display:none}
+  .slab h2{font-size:14px}
+  .big{font-size:28px}
+  .bar{height:8px}
+  .legend{font-size:12px}
+  .btn{padding:9px 12px}
+  .btn.small{padding:6px 10px;font-size:13px}
+  .head{min-height:40px;padding:4px 6px 4px 12px}
+  .head h3,.cal-head h3{font-size:16px}
+  .panel{padding:12px;gap:8px}
+  .panel h2,.sheet h2{font-size:18px}
+  .bill{padding:8px 12px}
+  .hist{padding:8px 12px}
+  .brow{padding:8px 12px}
+  .empty{padding:10px 12px;font-size:14px}
+  .box{width:28px;height:28px;font-size:17px}   /* bigger targets for ticking with one thumb */
+  .groc .tick{padding:9px 8px}
+  .todo .tick{padding:9px 4px 9px 10px}
+  .cal{padding:8px;gap:6px}
+  .day{aspect-ratio:1.7;font-size:13px}          /* flatter cells, so a whole month fits a squat screen */
+  nav a{padding:7px 5px 8px;font-size:12px}
+  .sheet{max-height:100%;padding:12px 12px 14px;gap:8px;border-radius:12px 12px 0 0}
+  input[type=text],input[type=date],input[type=time],select,textarea{padding:8px 10px}
+  textarea{min-height:90px}
+  body>.toast{bottom:52px;padding:8px 12px;font-size:13px}
+}
+</style>
 <nav id="nav" hidden aria-label="Sections">
   <a href="#bills" data-tab="bills">Bills</a>
   <a href="#budget" data-tab="budget">Budget</a>
@@ -596,7 +633,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='16';   // shown under Household, so two phones can be compared
+var APP_VERSION='17';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
