@@ -172,6 +172,7 @@ textarea{min-height:180px;resize:vertical}
         <div class="legend num" id="bud-income"></div>
         <div class="slabrow"><button class="btn small" type="button" id="bud-add">Add spending</button><button class="btn small line" type="button" id="bud-set">Budget and income</button></div>
       </div>
+      <div id="bud-wed"></div>
       <div class="head"><h3>Categories</h3><button class="btn small" type="button" id="bcat-add">Add category</button></div>
       <div id="bcat-list"></div>
       <div class="head"><h3>Savings goals</h3><button class="btn small" type="button" id="goal-add">Add goal</button></div>
@@ -270,6 +271,32 @@ textarea{min-height:180px;resize:vertical}
     </div>
   </section>
 
+  <!-- WEDDING -->
+  <style>
+  #w-subs .chipbtn{padding:7px 12px}
+  .wgroup{font:700 13px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;gap:10px}
+  .guest{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:8px 10px 8px 14px}
+  .guest .gmain{background:none;border:0;padding:4px 0;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .guest .from{font-size:13px;color:var(--muted);max-width:110px;overflow-wrap:anywhere;text-align:right}
+  .guest select{width:auto;padding:6px 8px;font-size:14px}
+  .tally{display:flex;gap:8px;flex-wrap:wrap}
+  .tally span{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column}
+  .tally b{font:700 20px/1.1 var(--display);color:var(--ink)}
+  </style>
+  <section id="tab-wedding" hidden>
+    <div class="wrap">
+      <div class="slab">
+        <span class="eyebrow">Our wedding</span>
+        <h2 id="w-line"></h2>
+        <div class="big num" id="w-big"></div>
+        <div class="legend num" id="w-sum"></div>
+        <div class="slabrow"><button class="btn small" type="button" id="w-set">Date and budget</button></div>
+      </div>
+      <div class="chips" id="w-subs"></div>
+      <div class="wrap" id="w-body"></div>
+    </div>
+  </section>
+
   <!-- NOTES -->
   <style>
   .notes{display:grid;gap:10px}
@@ -289,7 +316,7 @@ textarea{min-height:180px;resize:vertical}
 
 <style>
 nav{display:flex;background:var(--surface);border-top:1px solid var(--line);overflow-x:auto}
-nav a{flex:1 0 auto;min-width:56px;text-align:center;padding:12px 5px 14px;text-decoration:none;color:var(--muted);font-weight:600;font-size:12.5px;border-top:3px solid transparent;margin-top:-1px}
+nav a{flex:1 0 auto;min-width:0;text-align:center;padding:12px 3px 14px;letter-spacing:-.01em;text-decoration:none;color:var(--muted);font-weight:600;font-size:12.5px;border-top:3px solid transparent;margin-top:-1px}
 nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--accent)}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -345,6 +372,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
   <a href="#groceries" data-tab="groceries">Groceries<b class="badge" id="bd-groceries" hidden></b></a>
   <a href="#calendar" data-tab="calendar">Calendar<b class="badge" id="bd-calendar" hidden></b></a>
   <a href="#trip" data-tab="trip">Trip</a>
+  <a href="#wedding" data-tab="wedding">Wedding</a>
   <a href="#notes" data-tab="notes">Notes<b class="badge" id="bd-notes" hidden></b></a>
 </nav>
 
@@ -488,6 +516,8 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
     <button class="btn danger" type="button" id="cy-off">Turn off and delete cycle data</button>
   </form>
 
+  <form class="sheet" id="sheet-gen" hidden></form>
+
   <form class="sheet" id="sheet-settings" hidden>
     <h2>Household</h2>
     <div class="panel" style="background:var(--bg);gap:8px">
@@ -592,6 +622,23 @@ function goalEstimate(log,remaining,today){
   if(perMonth<=0) return null;
   return {perMonth:Math.round(perMonth),date:isoAdd(today,Math.ceil(remaining/perMonth*30)),topUps:recent.length};
 }
+// ---- wedding ----
+// Money: "committed" is every cost entered (paid or not); "left" is the total budget minus that.
+function weddingTotals(costs,cats,total){
+  var by={}, committed=0, paid=0, estimate=0;
+  cats.forEach(function(c){ by[c.id]={actual:0,paid:0}; estimate+=c.estimate||0; });
+  by['']={actual:0,paid:0};   // costs with no category, or whose category was deleted
+  costs.forEach(function(x){ var k=(x.cat&&by[x.cat])?x.cat:'', c=x.cents||0;
+    by[k].actual+=c; committed+=c; if(x.paid){ by[k].paid+=c; paid+=c; } });
+  return {by:by,committed:committed,paid:paid,toPay:committed-paid,estimate:estimate,left:total>0?total-committed:null};
+}
+// Guests: "people" counts plus-ones too, which is the number the venue and caterer need.
+function guestCounts(guests){
+  var r={names:guests.length,people:0,todo:0,invited:0,yes:0,no:0,maybe:0,yesPeople:0};
+  guests.forEach(function(g){ var n=1+Math.max(0,g.plus||0), k=r[g.rsvp]===undefined||g.rsvp==='names'||g.rsvp==='people'||g.rsvp==='yesPeople'?'todo':g.rsvp;
+    r.people+=n; r[k]+=1; if(k==='yes') r.yesPeople+=n; });
+  return r;
+}
 // Next due date for a repeating bill. anchor is the original day of month, so a bill due on the 31st
 // goes 31 Jan, 28 Feb, 31 Mar instead of drifting to the 28th for good.
 function addInterval(due,recur,anchor){
@@ -632,9 +679,9 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='17';   // shown under Household, so two phones can be compared
-var TABS=['bills','budget','groceries','calendar','trip','notes'];
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='18';   // shown under Household, so two phones can be compared
+var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
 function today(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -670,7 +717,7 @@ function armDelete(btn,label,run){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip','sheet-bset','sheet-bcat','sheet-bitem','sheet-goal','sheet-cycle'].forEach(function(s){ $(s).hidden=(s!==id); });
+function openSheet(id){ ['sheet-bill','sheet-settle','sheet-note','sheet-settings','sheet-exp','sheet-event','sheet-trip','sheet-bset','sheet-bcat','sheet-bitem','sheet-goal','sheet-cycle','sheet-gen'].forEach(function(s){ $(s).hidden=(s!==id); });
   $('backdrop').hidden=false; var f=$(id).querySelector('input,textarea,select'); if(f) f.focus(); }
 function closeSheet(){ $('backdrop').hidden=true; if(S.reloadWhenClosed) location.reload(); }
 $('backdrop').addEventListener('click',function(e){ if(e.target===this||e.target.hasAttribute('data-close')) closeSheet(); });
@@ -694,7 +741,7 @@ function gate(){
   document.body.dataset.bg=ready?S.tab:'';
   $('nav').hidden=!ready; $('open-settings').hidden=!ready;
   TABS.forEach(function(t){ $('tab-'+t).hidden=!(ready&&S.tab===t); });
-  document.querySelectorAll('nav a').forEach(function(a){ if(a.dataset.tab===S.tab) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('nav a').forEach(function(a){ if(a.dataset.tab===S.tab){ if(a.getAttribute('aria-current')!=='page'){ a.setAttribute('aria-current','page'); try{ a.scrollIntoView({inline:'nearest',block:'nearest'}); }catch(e){} } } else a.removeAttribute('aria-current'); });
   var s=$('sync'); s.hidden=!S.hid; s.textContent=S.fresh?'Synced':(S.slow?'Offline copy':'Syncing'); s.className='sync'+(S.fresh?' live':'');
   return ready;
 }
@@ -1101,6 +1148,15 @@ function renderBudget(){
   var income=(conf.incomeA||0)+(conf.incomeB||0);
   $('bud-income').textContent=income?('Income '+money(income)+' · after spending '+money(income-sum.total)):'Add your incomes under "Budget and income" to see what is left after spending.';
 
+  // Wedding: one running-total line here; the breakdown lives on the Wedding tab. It is not counted in
+  // the month's figures above, because wedding costs are tracked against their own total.
+  var wt=weddingTotals(S.wcosts,S.wcats,(S.wconf&&S.wconf.total)||0), wtotal=(S.wconf&&S.wconf.total)||0, bw=$('bud-wed');
+  if(!wtotal&&!S.wcosts.length) bw.replaceChildren();
+  else bw.replaceChildren(el('ul',{class:'list'},el('li',null,el('button',{class:'brow',type:'button','aria-label':'Open the wedding budget',
+    onclick:function(){ S.wsub='budget'; ls('tab-wsub','budget'); location.hash='wedding'; }},[
+      el('span',{class:'btop'},[el('span',{class:'title',text:'Wedding'}),el('span',{class:'num',text:wtotal?(money(wt.committed)+' of '+money(wtotal)):money(wt.committed)})]),
+      wtotal?progBar(wt.committed,wtotal):null,
+      el('span',{class:'meta',text:'Running total, all months · '+money(wt.paid)+' paid so far · tap for the breakdown'})]))));
   // categories
   var cl=$('bcat-list');
   if(!cats.length){
@@ -1281,6 +1337,221 @@ function openCycleOpts(){
 }
 $('sheet-cycle').addEventListener('submit',function(e){ e.preventDefault(); save(dref('cycleconf','main').update({share:$('cy-share').checked})); closeSheet(); });
 
+/* ---------- one reusable form sheet ---------- */
+// The wedding tab has many small forms, so they are described as a list of fields and drawn here
+// instead of each being written out in the page. Field types: text, money, number, date, select, textarea.
+var GEN=null;
+function openForm(spec){
+  GEN=spec; var kids=[el('h2',{text:spec.title})];
+  if(spec.note) kids.push(el('p',{style:'margin:0;color:var(--muted)',text:spec.note}));
+  spec.fields.forEach(function(fd){ var id='gf-'+fd.id, inp;
+    if(fd.type==='select') inp=el('select',{id:id},fd.options.map(function(o){ return el('option',{value:o[0],text:o[1]}); }));
+    else if(fd.type==='textarea') inp=el('textarea',{id:id,maxlength:4000});
+    else inp=el('input',{id:id,type:fd.type==='date'?'date':'text',inputmode:fd.type==='money'?'decimal':(fd.type==='number'?'numeric':null),
+      placeholder:fd.placeholder,maxlength:fd.max||80,autocomplete:'off',required:!!fd.required});
+    inp.value=fd.value==null?'':String(fd.value);
+    kids.push(el('label',{for:id},[fd.label,inp])); });
+  kids.push(el('div',{class:'two'},[el('button',{class:'btn',type:'submit',text:spec.saveText||'Save'}),el('button',{class:'btn alt',type:'button','data-close':true,text:'Cancel'})]));
+  if(spec.onDelete){ var del=el('button',{class:'btn danger',type:'button'}); armDelete(del,spec.deleteText||'Delete',function(){ spec.onDelete(); closeSheet(); }); kids.push(del); }
+  var f=$('sheet-gen'); f.replaceChildren.apply(f,kids); openSheet('sheet-gen');
+}
+$('sheet-gen').addEventListener('submit',function(e){
+  e.preventDefault(); if(!GEN) return; var v={};
+  for(var i=0;i<GEN.fields.length;i++){ var fd=GEN.fields[i], id='gf-'+fd.id, raw=$(id).value;
+    if(fd.type==='money'){ var c=optCents(raw); if(c===undefined||(fd.required&&!(c>0))) return badNumber(id); v[fd.id]=c; }
+    else if(fd.type==='number'){ var n=raw.trim()===''?0:parseInt(raw,10); if(!(n>=0)||n>50){ toast('Enter a whole number, such as 0 or 1.'); $(id).focus(); return; } v[fd.id]=n; }
+    else { v[fd.id]=String(raw).trim(); if(fd.required&&!v[fd.id]) return; } }
+  GEN.onSave(v); closeSheet();
+});
+
+/* ---------- wedding ---------- */
+var WSUBS=[['checklist','Checklist'],['budget','Budget'],['guests','Guests'],['vendors','Vendors'],['ideas','Ideas']];
+// Checklist stages, with how many months before the day each one falls (used to show a "by" date).
+var WHEN=[['12m','12 months or more before',12],['9m','About 9 months before',9],['6m','About 6 months before',6],['3m','About 3 months before',3],
+  ['1m','The final month',1],['1w','The final week',0],['any','Any time',null],['after','After the wedding',null]];
+var WTASKS={'12m':['Set a rough budget','Draft the guest list','Choose a date and season','Book the venue','Choose who will marry you'],
+  '9m':['Check the legal paperwork needed to marry','Book the photographer','Book the caterer','Book the music','Start looking at outfits','Send save-the-dates'],
+  '6m':['Order outfits','Book flowers and decor','Arrange places to stay for travelling guests','Choose rings','Plan the honeymoon'],
+  '3m':['Send invitations','Plan the ceremony and readings','Arrange transport on the day','Order the cake','Book hair and make-up'],
+  '1m':['Chase RSVPs','Give final numbers to the venue and caterer','Make the seating plan','Final outfit fittings','Write vows or speeches','Confirm times with every vendor'],
+  '1w':['Pay final balances','Pack for the day and the honeymoon','Give the day\'s schedule to whoever is helping'],
+  'after':['Send thank-you notes']};
+var WCATS=['Venue','Catering','Drinks','Outfits','Rings','Photos and video','Music','Flowers and decor','Stationery','Transport','Celebrant and paperwork','Honeymoon'];
+var RSVP=[['todo','Not invited yet'],['invited','Invited'],['yes','Coming'],['maybe','Maybe'],['no','Not coming']];
+var WHO3=function(){ return [['AB','Both of us'],['A',nm('A')==='You'?'Me':nm('A')],['B',nm('B')==='You'?'Me':nm('B')]]; };
+function byCreated(a){ return a.slice().sort(function(x,y){ return String(x.created).localeCompare(String(y.created)); }); }
+function stamp(d){ d.created=new Date().toISOString(); d.by=S.me; return d; }
+function monthsBefore(dateIso,n){ var p=dateIso.split('-').map(Number), d=new Date(p[0],p[1]-1-n,p[2]); return d.toLocaleDateString(undefined,{month:'short',year:'numeric'}); }
+function wsub(){ if(!S.wsub){ var v=ls('tab-wsub'); S.wsub=WSUBS.some(function(x){return x[0]===v;})?v:'checklist'; } return S.wsub; }
+function head(title,buttons){ return el('div',{class:'head'},[el('h3',{text:title}),el('div',{class:'slabrow'},buttons)]); }
+function smallBtn(text,fn,alt){ return el('button',{class:'btn small'+(alt?' alt':''),type:'button',text:text,onclick:fn}); }
+
+function renderWedding(){
+  var conf=S.wconf||{}, t=today(), gc=guestCounts(S.wguests), wt=weddingTotals(S.wcosts,S.wcats,conf.total||0), done=S.wtasks.filter(function(x){return x.done;}).length;
+  if(conf.date){ var n=isoDiff(conf.date,t), p=conf.date.split('-').map(Number);
+    $('w-line').textContent=new Date(p[0],p[1]-1,p[2]).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    $('w-big').textContent=n>1?(n+' days to go'):n===1?'Tomorrow':n===0?'Today':'Married '+(-n)+(n===-1?' day':' days'); $('w-big').hidden=false;
+  } else { $('w-line').textContent='No date set yet'; $('w-big').hidden=true; }
+  $('w-sum').replaceChildren(el('span',{text:'Checklist '+done+' of '+S.wtasks.length}),el('span',{text:'Coming '+gc.yesPeople+' of '+gc.people}),
+    el('span',{text:'Budget '+money(wt.committed)+(conf.total>0?' of '+money(conf.total):'')}));
+  var sub=wsub(), subs=$('w-subs');
+  subs.replaceChildren.apply(subs,WSUBS.map(function(x){ return el('button',{class:'chipbtn',type:'button','aria-pressed':x[0]===sub?'true':'false',text:x[1],
+    onclick:function(){ S.wsub=x[0]; ls('tab-wsub',x[0]); renderWedding(); }}); }));
+  var body=$('w-body'), kids=({checklist:wChecklist,budget:wBudget,guests:wGuests,vendors:wVendors,ideas:wIdeas})[sub]();
+  body.replaceChildren.apply(body,kids.filter(Boolean));
+}
+$('w-set').onclick=function(){ var c=S.wconf||{};
+  openForm({title:'Wedding date and budget',note:'Leave either box empty until you know it.',
+    fields:[{id:'date',label:'Wedding date',type:'date',value:c.date||''},{id:'total',label:'Total wedding budget',type:'money',value:fmtIn(c.total>0?c.total:null),placeholder:'Not set'}],
+    onSave:function(v){ save(dref('wedding','config').set({date:v.date||null,total:v.total})); }});
+};
+
+/* checklist */
+function taskForm(k){
+  openForm({title:k?'Edit task':'Add task',fields:[{id:'title',label:'What needs doing?',type:'text',value:k?k.title:'',required:true,max:100},
+      {id:'when',label:'When',type:'select',options:WHEN.map(function(w){return [w[0],w[1]];}),value:k?k.when:'any'},
+      {id:'who',label:'Who is it for?',type:'select',options:WHO3(),value:k?k.who:'AB'},{id:'note',label:'Note (optional)',type:'text',value:k?k.note:'',max:200}],
+    onSave:function(v){ if(k) save(dref('wtasks',k.id).update(v)); else { v.done=false; save(col('wtasks').add(stamp(v))); } },
+    onDelete:k?function(){ save(dref('wtasks',k.id).delete()); }:null,deleteText:'Delete task'});
+}
+function wChecklist(){
+  var out=[head('Checklist',[smallBtn('Add task',function(){taskForm(null);})])];
+  if(!S.wtasks.length){ out.push(el('p',{class:'empty',text:'No tasks yet. Start from a standard planning list and remove what you do not need, or add your own.'}),
+    el('button',{class:'btn alt small',type:'button',style:'align-self:flex-start',text:'Start with a standard checklist',onclick:function(){ var i=0;
+      Object.keys(WTASKS).forEach(function(w){ WTASKS[w].forEach(function(title){ save(col('wtasks').add({title:title,when:w,who:'AB',note:'',done:false,by:S.me,created:new Date(Date.now()+(i++)).toISOString()})); }); }); }}));
+    return out; }
+  var date=S.wconf&&S.wconf.date;
+  WHEN.forEach(function(w){ var items=byCreated(S.wtasks.filter(function(k){ return (k.when||'any')===w[0]; })); if(!items.length) return;
+    var left=items.filter(function(k){return !k.done;}).length;
+    out.push(el('div',{class:'wgroup'},[el('span',{text:w[1]}),el('span',{text:(date&&w[2]!=null?(w[2]===0?'the week before':'by '+monthsBefore(date,w[2]))+' · ':'')+(left?left+' left':'all done')})]));
+    out.push(el('ul',{class:'list'},items.map(function(k){
+      return el('li',{class:'groc todo'+(k.done?' done':'')},[
+        el('button',{class:'tick',type:'button',role:'checkbox','aria-checked':k.done?'true':'false','aria-label':(k.done?'Mark as not done: ':'Mark as done: ')+k.title,
+          onclick:function(){ save(dref('wtasks',k.id).update({done:!k.done})); }},el('span',{class:'box',text:k.done?'✓':''})),
+        el('button',{class:'hist',type:'button','aria-label':'Edit '+k.title,onclick:function(){taskForm(k);}},el('span',null,[el('span',{class:'title gtext',text:k.title}),
+          el('span',{class:'meta'},[el('i',{class:'dot '+(k.who==='B'?'b':k.who==='A'?'a':'ab')}),[k.who==='AB'?'Both of you':(k.who===S.me?'You':rawName(k.who)),k.note].filter(Boolean).join(' · ')])]))]); })));
+  });
+  return out;
+}
+
+/* budget */
+function catForm(c){
+  openForm({title:c?'Edit category':'Add category',fields:[{id:'name',label:'Category name',type:'text',value:c?c.name:'',required:true,max:40},
+      {id:'estimate',label:'Estimate',type:'money',value:c?fmtIn(c.estimate>0?c.estimate:null):'',placeholder:'Not set'}],
+    onSave:function(v){ if(c) save(dref('wcats',c.id).update(v)); else save(col('wcats').add(stamp(v))); },
+    onDelete:c?function(){ save(dref('wcats',c.id).delete()); }:null,deleteText:'Delete category'});
+}
+function costForm(x){
+  openForm({title:x?'Edit cost':'Add cost',fields:[{id:'title',label:'What is it?',type:'text',value:x?x.title:'',required:true,max:80,placeholder:'Venue deposit'},
+      {id:'cents',label:'Amount',type:'money',value:x?fmtIn(x.cents):'',required:true,placeholder:'0.00'},
+      {id:'cat',label:'Category',type:'select',options:[['','No category']].concat(byCreated(S.wcats).map(function(c){return [c.id,c.name];})),value:x&&S.wcats.some(function(c){return c.id===x.cat;})?x.cat:''},
+      {id:'paid',label:'Status',type:'select',options:[['','Still to pay'],['1','Paid']],value:x&&x.paid?'1':''},
+      {id:'due',label:'Due date (optional, shows in the Calendar)',type:'date',value:x?x.due:''}],
+    onSave:function(v){ v.paid=v.paid==='1'; if(x) save(dref('wcosts',x.id).update(v)); else save(col('wcosts').add(stamp(v))); },
+    onDelete:x?function(){ save(dref('wcosts',x.id).delete()); }:null,deleteText:'Delete cost'});
+}
+function wBudget(){
+  var total=(S.wconf&&S.wconf.total)||0, cats=byCreated(S.wcats), wt=weddingTotals(S.wcosts,cats,total), out=[];
+  out.push(el('div',{class:'tally num'},[
+    el('span',null,[el('b',{text:total?money(total):'Not set'}),'Total budget']),el('span',null,[el('b',{text:money(wt.committed)}),'Committed']),
+    el('span',null,[el('b',{text:money(wt.paid)}),'Paid']),el('span',null,[el('b',{text:money(wt.toPay)}),'Still to pay']),
+    wt.left!=null?el('span',null,[el('b',{text:money(Math.abs(wt.left))}),wt.left>=0?'Left in budget':'Over budget']):null]));
+  out.push(head('By category',[smallBtn('Add category',function(){catForm(null);})]));
+  if(!cats.length) out.push(el('p',{class:'empty',text:'No categories yet. Each one holds an estimate and the real costs you add to it.'}),
+    el('button',{class:'btn alt small',type:'button',style:'align-self:flex-start',text:'Start with suggested categories',onclick:function(){
+      WCATS.forEach(function(n,i){ save(col('wcats').add({name:n,estimate:null,by:S.me,created:new Date(Date.now()+i).toISOString()})); }); }}));
+  else { var lis=cats.map(function(c){ var b=wt.by[c.id], est=c.estimate>0?c.estimate:null;
+      return el('li',null,el('button',{class:'brow',type:'button','aria-label':'Edit '+c.name,onclick:function(){catForm(c);}},[
+        el('span',{class:'btop'},[el('span',{class:'title',text:c.name}),el('span',{class:'num',text:est?(money(b.actual)+' of '+money(est)):(money(b.actual)+' · no estimate')})]),
+        est?progBar(b.actual,est):null,
+        b.actual?el('span',{class:'meta num',text:money(b.paid)+' paid · '+money(b.actual-b.paid)+' to pay'}):null])); });
+    if(wt.by[''].actual) lis.push(el('li',{class:'brow'},[el('span',{class:'btop'},[el('span',{class:'title',text:'No category'}),el('span',{class:'num',text:money(wt.by[''].actual)})])]));
+    out.push(el('ul',{class:'list'},lis));
+    if(wt.estimate&&total) out.push(el('p',{class:'empty',style:'font-size:14px',text:'Estimates add up to '+money(wt.estimate)+(wt.estimate>total?', which is '+money(wt.estimate-total)+' over the total budget.':', leaving '+money(total-wt.estimate)+' unassigned.')})); }
+  out.push(head('Costs',[smallBtn('Add cost',function(){costForm(null);})]));
+  var names={}; cats.forEach(function(c){ names[c.id]=c.name; });
+  var costs=S.wcosts.slice().sort(function(a,b){ return (a.paid?1:0)-(b.paid?1:0)||String(a.due||'9999').localeCompare(String(b.due||'9999'))||String(a.created).localeCompare(String(b.created)); });
+  if(!costs.length) out.push(el('p',{class:'empty',text:'Add each quote, deposit or bill as you get it. Unpaid costs with a due date also appear in the Calendar.'}));
+  else out.push(el('ul',{class:'list'},costs.map(function(x){
+    return el('li',null,el('button',{class:'hist',type:'button',style:'grid-template-columns:1fr auto','aria-label':'Edit '+x.title,onclick:function(){costForm(x);}},[
+      el('span',null,[el('span',{class:'title',text:x.title}),el('span',{class:'meta'},[el('span',{class:'chip'+(x.paid?'':(x.due&&x.due<today()?' bad':' warn')),text:x.paid?'Paid':(x.due?(x.due<today()?'Overdue ':'Due ')+shortDate(x.due):'To pay')}),names[x.cat]||'No category'])]),
+      el('span',{class:'amt num',text:money(x.cents||0)})])); })));
+  return out;
+}
+
+/* guests */
+function guestForm(g){
+  openForm({title:g?'Edit guest':'Add guest',fields:[{id:'name',label:'Name',type:'text',value:g?g.name:'',required:true,max:60},
+      {id:'from',label:'Where from',type:'text',value:g?g.from:'',max:40,placeholder:'Athens'},
+      {id:'side',label:'Whose side',type:'select',options:WHO3(),value:g?g.side:'AB'},
+      {id:'rsvp',label:'RSVP',type:'select',options:RSVP,value:g?g.rsvp:'todo'},
+      {id:'plus',label:'Extra people coming with them',type:'number',value:g?(g.plus||0):0},
+      {id:'diet',label:'Dietary needs (optional)',type:'text',value:g?g.diet:'',max:80},{id:'note',label:'Note (optional)',type:'text',value:g?g.note:'',max:200}],
+    onSave:function(v){ if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
+    onDelete:g?function(){ save(dref('wguests',g.id).delete()); }:null,deleteText:'Remove guest'});
+}
+function wGuests(){
+  var gc=guestCounts(S.wguests), out=[];
+  out.push(el('div',{class:'tally num'},[el('span',null,[el('b',{text:String(gc.people)}),'People on the list']),el('span',null,[el('b',{text:String(gc.yesPeople)}),'Coming']),
+    el('span',null,[el('b',{text:String(gc.invited+gc.maybe)}),'Awaiting reply']),el('span',null,[el('b',{text:String(gc.no)}),'Not coming']),el('span',null,[el('b',{text:String(gc.todo)}),'Not invited yet'])]));
+  out.push(head('Guest list',[smallBtn('Add guest',function(){guestForm(null);})]));
+  var filters=[['all','All']].concat(RSVP);
+  out.push(el('div',{class:'chips'},filters.map(function(f){ return el('button',{class:'chipbtn',type:'button','aria-pressed':S.wfilter===f[0]?'true':'false',text:f[1],onclick:function(){ S.wfilter=f[0]; renderWedding(); }}); })));
+  var list=S.wguests.filter(function(g){ return S.wfilter==='all'||(g.rsvp||'todo')===S.wfilter; }).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+  if(!S.wguests.length) out.push(el('p',{class:'empty',text:'No guests yet. Add each person or couple with where they are travelling from, then update their RSVP as replies arrive.'}));
+  else if(!list.length) out.push(el('p',{class:'empty',text:'Nobody in this group.'}));
+  else out.push(el('ul',{class:'list'},list.map(function(g){
+    var sel=el('select',{'aria-label':'RSVP for '+g.name},RSVP.map(function(r){ return el('option',{value:r[0],text:r[1]}); })); sel.value=g.rsvp||'todo';
+    sel.addEventListener('change',function(){ save(dref('wguests',g.id).update({rsvp:sel.value})); });
+    return el('li',{class:'guest'},[
+      el('button',{class:'gmain',type:'button','aria-label':'Edit '+g.name,onclick:function(){guestForm(g);}},[
+        el('span',{class:'title',text:g.name+(g.plus>0?' +'+g.plus:'')}),
+        el('span',{class:'meta'},[el('i',{class:'dot '+(g.side==='B'?'b':g.side==='A'?'a':'ab')}),[g.side==='AB'?'Both sides':(g.side===S.me?'Your side':rawName(g.side)+"'s side"),g.diet,g.note].filter(Boolean).join(' · ')])]),
+      el('span',{class:'from',text:g.from||''}),sel]); })));
+  return out;
+}
+
+/* vendors */
+var VSTAT=[['considering','Considering'],['booked','Booked'],['declined','Not going ahead']];
+function vendorForm(x){
+  openForm({title:x?'Edit vendor':'Add vendor',fields:[{id:'name',label:'Name',type:'text',value:x?x.name:'',required:true,max:60},
+      {id:'what',label:'What for',type:'text',value:x?x.what:'',max:40,placeholder:'Photographer'},{id:'status',label:'Status',type:'select',options:VSTAT,value:x?x.status:'considering'},
+      {id:'quote',label:'Price quoted (optional)',type:'money',value:x?fmtIn(x.quote>0?x.quote:null):''},{id:'contact',label:'Contact (phone, email or website)',type:'text',value:x?x.contact:'',max:120},
+      {id:'note',label:'Notes',type:'textarea',value:x?x.note:''}],
+    onSave:function(v){ if(x) save(dref('wvendors',x.id).update(v)); else save(col('wvendors').add(stamp(v))); },
+    onDelete:x?function(){ save(dref('wvendors',x.id).delete()); }:null,deleteText:'Delete vendor'});
+}
+function wVendors(){
+  var out=[head('Vendors',[smallBtn('Add vendor',function(){vendorForm(null);})])], order={booked:0,considering:1,declined:2};
+  var list=S.wvendors.slice().sort(function(a,b){ return (order[a.status]||0)-(order[b.status]||0)||String(a.what).localeCompare(String(b.what))||String(a.name).localeCompare(String(b.name)); });
+  if(!list.length){ out.push(el('p',{class:'empty',text:'Keep everyone you are considering or have booked here: venue, caterer, photographer, music, with their contact details and quote.'})); return out; }
+  out.push(el('ul',{class:'list'},list.map(function(x){ var st=(VSTAT.filter(function(v){return v[0]===x.status;})[0]||VSTAT[0])[1];
+    return el('li',null,el('button',{class:'hist',type:'button',style:'grid-template-columns:1fr auto','aria-label':'Edit '+x.name,onclick:function(){vendorForm(x);}},[
+      el('span',null,[el('span',{class:'title',text:x.name}),el('span',{class:'meta'},[el('span',{class:'chip'+(x.status==='booked'?' warn':''),text:st}),x.what||'']),
+        x.contact?el('span',{class:'meta',text:x.contact}):null, x.note?el('span',{class:'meta',text:x.note.length>90?x.note.slice(0,90)+'…':x.note}):null]),
+      el('span',{class:'amt num',text:x.quote>0?money(x.quote):''})])); })));
+  return out;
+}
+
+/* ideas */
+var ITAGS=[['','No label'],['Venue','Venue'],['Food','Food and drink'],['Music','Music'],['Decor','Flowers and decor'],['Outfits','Outfits'],['Ceremony','Ceremony'],['Other','Other']];
+function ideaForm(x){
+  openForm({title:x?'Edit idea':'Add idea',fields:[{id:'title',label:'Title',type:'text',value:x?x.title:'',required:true,max:80},{id:'tag',label:'Label',type:'select',options:ITAGS,value:x?x.tag:''},
+      {id:'body',label:'Notes, links, details',type:'textarea',value:x?x.body:''}],
+    onSave:function(v){ v.updated=new Date().toISOString(); if(x) save(dref('wideas',x.id).update(v)); else save(col('wideas').add(stamp(v))); },
+    onDelete:x?function(){ save(dref('wideas',x.id).delete()); }:null,deleteText:'Delete idea'});
+}
+function wIdeas(){
+  var out=[head('Ideas and notes',[smallBtn('Add idea',function(){ideaForm(null);})])];
+  var list=S.wideas.slice().sort(function(a,b){ return String(b.updated).localeCompare(String(a.updated)); });
+  if(!list.length){ out.push(el('p',{class:'empty',text:'Somewhere for venues you liked, songs, readings, colours, and things people have offered to help with.'})); return out; }
+  out.push(el('div',{class:'notes'},list.map(function(x){
+    return el('button',{class:'note '+(x.by==='B'?'b':'a'),type:'button',onclick:function(){ideaForm(x);}},[
+      el('span',{class:'title',text:x.title}),x.body?el('span',{class:'body',text:x.body}):null,
+      el('span',{class:'meta'},[x.tag?el('span',{class:'chip',text:x.tag}):null,nm(x.by==='B'?'B':'A')+' · '+shortDate(String(x.updated||'').slice(0,10))])]); })));
+  return out;
+}
+
 /* ---------- calendar ---------- */
 var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function iso(y,m,d){ return y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
@@ -1297,6 +1568,9 @@ function calItems(from,to){
     if(b.recur&&b.recur!=='none'){ var d=b.due; for(var i=0;i<120;i++){ d=addInterval(d,b.recur,b.anchor); if(!d||d>to) break; if(d>=from) put(d,{k:'proj',b:b}); } }
   });
   S.events.forEach(function(e){ if(e.date&&e.date>=from&&e.date<=to) put(e.date,{k:'ev',e:e}); });
+  // Wedding: the day itself, and any unpaid wedding cost on its due date.
+  var wd=S.wconf&&S.wconf.date; if(wd&&wd>=from&&wd<=to) put(wd,{k:'cyc',title:'Our wedding',meta:'Wedding day',dot:'ev'});
+  S.wcosts.forEach(function(c){ if(!c.paid&&c.due&&c.due>=from&&c.due<=to) put(c.due,{k:'cyc',title:c.title,meta:'Wedding payment due · '+money(c.cents||0),dot:'bill',keep:true}); });
   return map;
 }
 function calRow(x,date,showDate){
@@ -1317,7 +1591,7 @@ function calRow(x,date,showDate){
         el('span',{class:'meta'},[el('i',{class:'dot '+(e.by==='B'?'b':'a')}),[showDate&&e.time,e.note,'added by '+nm(e.by==='B'?'B':'A').toLowerCase()].filter(Boolean).join(' · ')])]),
       el('span')])); }
   if(x.k==='cyc') return el('li',{class:'hist'},[el('span',{class:'date',text:shortDate(date)}),
-    el('span',null,[el('span',{class:'title',text:x.title}),el('span',{class:'meta',text:'Cycle estimate'})]),el('span')]);
+    el('span',null,[el('span',{class:'title',text:x.title}),el('span',{class:'meta',text:x.meta||'Cycle estimate'})]),el('span')]);
   var b=x.b, inner=[
     el('span',{class:'date',text:showDate?shortDate(date):'Bill'}),
     el('span',null,[el('span',{class:'title',text:b.title}),
@@ -1335,7 +1609,7 @@ function renderCal(){
   var lead=(new Date(y,m,1).getDay()+6)%7;   // weeks start on Monday
   for(var i=0;i<lead;i++) grid.append(el('span'));
   for(var d=1;d<=last;d++){ (function(di){
-    var its=items[di]||[], k={}; its.forEach(function(x){ k[(x.k==='ev'&&x.e.kind==='todo')?(x.e.done?'done':'todo'):x.k]=1; });
+    var its=items[di]||[], k={}; its.forEach(function(x){ k[(x.k==='ev'&&x.e.kind==='todo')?(x.e.done?'done':'todo'):(x.dot||x.k)]=1; });
     var cy=cycMark(di);
     grid.append(el('button',{class:'day'+(di===t?' today':'')+(di===S.cal.sel?' sel':'')+cy.cls,type:'button',
       'aria-label':longDate(di)+(its.length?', '+its.length+(its.length>1?' items':' item'):'')+cy.label,
@@ -1349,7 +1623,7 @@ function renderCal(){
   else box.replaceChildren(el('ul',{class:'list'},sel.map(function(x){ return calRow(x,S.cal.sel,false); })));
   // Coming up: anything overdue first, then the next 60 days.
   var up=[], map=calItems('0000-00-00',addDays(t,60));
-  Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ var todo=x.k==='ev'&&x.e.kind==='todo'; if(todo?!x.e.done:(dk>=t||x.k==='bill')) up.push([dk,x]); }); });
+  Object.keys(map).sort().forEach(function(dk){ map[dk].forEach(function(x){ var todo=x.k==='ev'&&x.e.kind==='todo'; if(todo?!x.e.done:(dk>=t||x.k==='bill'||x.keep)) up.push([dk,x]); }); });
   cycUpcoming(t).forEach(function(u){ up.push(u); });
   up.sort(function(a,b){ return a[0].localeCompare(b[0])||String(a[1].k==='ev'&&a[1].e.time||'').localeCompare(String(b[1].k==='ev'&&b[1].e.time||'')); });
   var ub=$('cal-up');
@@ -1406,7 +1680,7 @@ function updateBadges(){
 }
 
 /* ---------- routing and start ---------- */
-function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderTrip(); renderBudget(); renderNotes(); updateBadges(); }
+function render(){ if(!gate()) return; renderBills(); renderGroc(); renderCal(); renderTrip(); renderBudget(); renderWedding(); renderNotes(); updateBadges(); }
 document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') render(); });
 function route(){ var h=location.hash.slice(1); S.tab=TABS.indexOf(h)>=0?h:'bills'; render(); }
 window.addEventListener('hashchange',route);
@@ -1429,8 +1703,9 @@ function enter(hid){
     S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
   },dead));
   S.unsubs.push(dref('cycleconf','main').onSnapshot({includeMetadataChanges:true},function(d){ S.cyconf=d.exists?d.data():null; render(); },dead));
+  S.unsubs.push(dref('wedding','config').onSnapshot({includeMetadataChanges:true},function(d){ S.wconf=d.exists?d.data():{}; render(); },dead));
   S.unsubs.push(dref('budget','config').onSnapshot({includeMetadataChanges:true},function(d){ S.bconf=d.exists?d.data():{}; render(); },dead));
-  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals'],['cycle','cycle']].forEach(function(p){
+  [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals'],['cycle','cycle'],['wtasks','wtasks'],['wcats','wcats'],['wcosts','wcosts'],['wguests','wguests'],['wvendors','wvendors'],['wideas','wideas']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata); render();
     },dead));
@@ -1440,7 +1715,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null;
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null; S.wconf={}; S.wtasks=[]; S.wcats=[]; S.wcosts=[]; S.wguests=[]; S.wvendors=[]; S.wideas=[];
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
