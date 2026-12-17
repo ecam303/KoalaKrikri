@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Household tab</title>
-<meta name="theme-color" content="#22314f">
+<meta name="theme-color" content="#4470bd">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="app-icon4-192.png">
+<link rel="icon" href="app-icon5-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -28,8 +28,19 @@ body[data-bg="trip"]::before{background-image:url(bg-trip.jpg)}
 body[data-bg="groceries"]::before{background-image:url(bg-picnic.jpg)}
 body[data-bg="calendar"]::before{background-image:url(bg-calendar.jpg)}
 body[data-bg="wedding"]::before{background-image:url(bg-wedding.jpg)}
-body[data-bg="wedding"]{--bg:#e9f7e4;--ink:#173524;--muted:#526c5a;--line:#cbe2c8;--slab:#2c7449;--brand:#2f7d4f;--accent:#5fae6e}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-bg="wedding"]{--bg:#0e1a13;--surface:#16261c;--ink:#e6f3ea;--muted:#9bb5a3;--line:#274031;--slab:#245c3c;--brand:#2f7d4f;--accent:#7ccf8c}}
+/* Calendar: greens. */
+body[data-bg="calendar"]{--bg:#e9f7e4;--ink:#173524;--muted:#526c5a;--line:#cbe2c8;--slab:#2c7449;--brand:#2f7d4f;--accent:#5fae6e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-bg="calendar"]{--bg:#0e1a13;--surface:#16261c;--ink:#e6f3ea;--muted:#9bb5a3;--line:#274031;--slab:#245c3c;--brand:#2f7d4f;--accent:#7ccf8c}}
+/* Wedding: reddish pinks. The main colour is deep enough for white button text to stay readable. */
+body[data-bg="wedding"]{--bg:#fdeef1;--ink:#3d1722;--muted:#7a5560;--line:#f0cfd7;--slab:#b23a5a;--brand:#b8405e;--accent:#e0728c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body[data-bg="wedding"]{--bg:#1c0f13;--surface:#2a161c;--ink:#f8e6ea;--muted:#c9a3ad;--line:#47262f;--slab:#8f2f49;--brand:#b8405e;--accent:#f08fa6}}
+/* Wedding buttons as little clouds: a rounded base with two puffs on top, drawn in the button's own
+   colour. Only solid buttons get them; outlined ones (Cancel, Delete) stay plain so the pair reads clearly. */
+body[data-bg="wedding"] .btn:not(.alt):not(.danger):not(.line){position:relative;isolation:isolate;border-radius:999px;margin-top:.75em;padding-left:1.25em;padding-right:1.25em}
+body[data-bg="wedding"] .btn:not(.alt):not(.danger):not(.line)::before,
+body[data-bg="wedding"] .btn:not(.alt):not(.danger):not(.line)::after{content:"";position:absolute;z-index:-1;border-radius:50%;background:inherit}
+body[data-bg="wedding"] .btn:not(.alt):not(.danger):not(.line)::before{width:1.7em;height:1.7em;left:16%;top:-.55em}
+body[data-bg="wedding"] .btn:not(.alt):not(.danger):not(.line)::after{width:2.3em;height:2.3em;left:42%;top:-.9em}
 body>*{position:relative;z-index:1}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -48,7 +59,7 @@ h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant
 .ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600}
 </style>
 <header class="top">
-  <img class="logo" src="logo-house2.png" alt="" width="32" height="32"><div class="brand">Household<i>.</i>tab</div>
+  <img class="logo" src="logo-house3.png" alt="" width="32" height="32"><div class="brand">Household<i>.</i>tab</div>
   <span class="sync" id="sync">Connecting</span>
   <button class="ghost" id="open-settings" type="button" hidden>Household</button>
 </header>
@@ -683,7 +694,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='22';   // shown under Household, so two phones can be compared
+var APP_VERSION='23';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }

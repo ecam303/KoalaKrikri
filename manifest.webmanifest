@@ -4,10 +4,10 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#22314f",
-  "theme_color": "#22314f",
+  "background_color": "#4470bd",
+  "theme_color": "#4470bd",
   "icons": [
-    {"src": "app-icon4-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-    {"src": "app-icon4-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "app-icon5-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "app-icon5-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
   ]
 }
