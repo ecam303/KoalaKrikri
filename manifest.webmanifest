@@ -1,6 +1,6 @@
 {
-  "name": "Household tab",
-  "short_name": "Household",
+  "name": "Folia",
+  "short_name": "Folia",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

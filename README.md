@@ -1,4 +1,4 @@
-# Household tab
+# Folia
 
 A small shared app for two people: bills (due dates, repeating bills, adjustable splits,
 a running balance of who owes who, payment history), a grocery list and notes.

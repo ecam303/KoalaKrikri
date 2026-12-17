@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Household tab</title>
+<title>Folia</title>
 <meta name="theme-color" content="#4470bd">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="app-icon5-192.png">
@@ -59,7 +59,7 @@ h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}.num{font-variant
 .ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600}
 </style>
 <header class="top">
-  <img class="logo" src="logo-house3.png" alt="" width="32" height="32"><div class="brand">Household<i>.</i>tab</div>
+  <img class="logo" src="logo-house3.png" alt="" width="32" height="32"><div class="brand">Folia<i>.</i></div>
   <span class="sync" id="sync">Connecting</span>
   <button class="ghost" id="open-settings" type="button" hidden>Household</button>
 </header>
@@ -694,7 +694,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='23';   // shown under Household, so two phones can be compared
+var APP_VERSION='24';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
