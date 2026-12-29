@@ -54,58 +54,69 @@ button[disabled]{opacity:.6;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
 [hidden]{display:none!important}
+/* Language switch (English / Greek), top right above the form. */
+.lang{display:flex;justify-content:flex-end;gap:6px}
+.lang button{background:rgba(245,245,243,.93);color:var(--brand);border:1px solid var(--line);padding:6px 14px;font-size:14px}
+.lang button[aria-pressed="true"]{background:var(--brand) url(paper.jpg) 0 0/256px 128px;background-blend-mode:multiply;color:#fff;border-color:var(--brand)}
+.two.names{flex-wrap:nowrap}.two.names>*{flex:1 1 0;min-width:0}
 </style>
-
 </head>
 <body>
 <main>
+  <div class="lang" role="group" aria-label="Language / Γλώσσα">
+    <button type="button" id="lang-en" lang="en" aria-pressed="true">English</button>
+    <button type="button" id="lang-el" lang="el" aria-pressed="false">Ελληνικά</button>
+  </div>
+
   <div class="card" id="state">
-    <h1 id="state-h">One moment</h1>
-    <p class="muted" id="state-p">Opening the form.</p>
+    <h1 id="state-h"></h1>
+    <p class="muted" id="state-p"></p>
   </div>
 
   <form class="card" id="form" hidden>
     <h1 id="f-title"></h1>
     <p id="f-message" style="white-space:pre-line"></p>
-    <label for="names"><span id="names-l">Your name, and anyone else at this address who is invited</span>
-      <span class="combo"><input id="names" maxlength="78" required autocomplete="name" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
-        <ul id="sug" role="listbox" aria-label="Names on the guest list" hidden></ul></span>
-      <span class="hint" id="names-hint" hidden>Start typing, then pick your name from the list. If it is not there, type it in.</span></label>
-    <label for="last">Last name<input id="last" maxlength="40" required autocomplete="family-name"></label>
-    <label for="line1">Address line 1<input id="line1" maxlength="160" required autocomplete="address-line1"></label>
-    <label for="line2">Address line 2 (optional)<input id="line2" maxlength="160" autocomplete="address-line2"></label>
+    <div class="two names">
+      <label for="names"><span id="names-l"></span>
+        <span class="combo"><input id="names" maxlength="78" required autocomplete="given-name" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+          <ul id="sug" role="listbox" hidden></ul></span></label>
+      <label for="last"><span data-t="last"></span><input id="last" maxlength="40" required autocomplete="family-name"></label>
+    </div>
+    <span class="muted hint" id="names-hint" style="font-size:13px;margin-top:-8px" data-t="hint" hidden></span>
+    <label for="line1"><span data-t="line1"></span><input id="line1" maxlength="160" required autocomplete="address-line1"></label>
+    <label for="line2"><span data-t="line2"></span><input id="line2" maxlength="160" autocomplete="address-line2"></label>
     <div class="two">
-      <label for="city">Town or city<input id="city" maxlength="80" required autocomplete="address-level2"></label>
-      <label for="postcode">Postcode<input id="postcode" maxlength="20" autocomplete="postal-code"></label>
+      <label for="city"><span data-t="city"></span><input id="city" maxlength="80" required autocomplete="address-level2"></label>
+      <label for="postcode"><span data-t="postcode"></span><input id="postcode" maxlength="20" autocomplete="postal-code"></label>
     </div>
     <div class="two">
-      <label for="region">State or region (optional)<input id="region" maxlength="80" autocomplete="address-level1"></label>
-      <label for="country">Country<input id="country" maxlength="60" required autocomplete="country-name"></label>
+      <label for="region"><span data-t="region"></span><input id="region" maxlength="80" autocomplete="address-level1"></label>
+      <label for="country"><span data-t="country"></span><input id="country" maxlength="60" required autocomplete="country-name"></label>
     </div>
     <div class="two">
-      <label for="email">Email (optional)<input id="email" type="email" maxlength="120" autocomplete="email"></label>
-      <label for="phone">Phone (optional)<input id="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+      <label for="email"><span data-t="email"></span><input id="email" type="email" maxlength="120" autocomplete="email"></label>
+      <label for="phone"><span data-t="phone"></span><input id="phone" type="tel" maxlength="40" autocomplete="tel"></label>
     </div>
-    <label for="note">Anything we should know? (optional)<textarea id="note" maxlength="300"></textarea></label>
-    <button type="submit" id="f-send">Check my address</button>
-    <p class="muted" style="font-size:13px">Your details go only to the couple, for posting your invitation.</p>
+    <label for="note"><span data-t="note"></span><textarea id="note" maxlength="300"></textarea></label>
+    <button type="submit" id="f-send" data-t="check"></button>
+    <p class="muted" style="font-size:13px" data-t="privacy"></p>
   </form>
 
   <div class="card" id="review" hidden>
-    <h1>Is this right?</h1>
-    <p class="muted">Check your details, then confirm to send them.</p>
+    <h1 data-t="rvH"></h1>
+    <p class="muted" data-t="rvP"></p>
     <dl id="rv"></dl>
     <p class="err" id="f-err" hidden></p>
     <div class="row">
-      <button type="button" id="confirm">Confirm and send</button>
-      <button type="button" class="alt" id="back">Go back and change</button>
+      <button type="button" id="confirm" data-t="confirm"></button>
+      <button type="button" class="alt" id="back" data-t="back"></button>
     </div>
   </div>
 
   <div class="card" id="done" hidden>
-    <h1>Thank you</h1>
+    <h1 data-t="thanks"></h1>
     <p id="done-p"></p>
-    <button type="button" id="again" style="align-self:flex-start">Send another address</button>
+    <button type="button" id="again" style="align-self:flex-start" data-t="again"></button>
   </div>
 </main>
 
@@ -120,13 +131,67 @@ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
 // so nothing else in the app is reachable from here.
 var $=function(id){ return document.getElementById(id); };
 var FIELDS=['names','line1','line2','city','region','postcode','country','email','phone','note'];
-var GUESTS=[], pending=null;
+var GUESTS=[], FORM=null, pending=null, doneName='', stateKeys=['wait','waitP'], errKey='';
+
+/* ---- English and Greek ----
+   Every piece of wording on the page lives here, once per language. The page opens in Greek when the guest's phone
+   or browser is set to Greek, in English otherwise, and the two buttons at the top switch at any time (remembered
+   on that device). The couple's own heading and message come from the form; a separate Greek message is used if
+   they wrote one. */
+var T={
+ en:{wait:'One moment',waitP:'Opening the form.',
+  nameLong:'Your name, and anyone else at this address who is invited',name:'Your name',last:'Last name',
+  hint:'Start typing, then pick your name from the list. If it is not there, type it in.',sugLabel:'Names on the guest list',
+  line1:'Address line 1',line2:'Address line 2 (optional)',city:'Town or city',postcode:'Postcode',region:'State or region (optional)',country:'Country',
+  email:'Email (optional)',phone:'Phone (optional)',note:'Anything we should know? (optional)',check:'Check my address',
+  privacy:'Your details go only to the couple, for posting your invitation.',
+  rvH:'Is this right?',rvP:'Check your details, then confirm to send them.',confirm:'Confirm and send',back:'Go back and change',sending:'Sending…',
+  rName:'Name',rAddr:'Address',rEmail:'Email',rPhone:'Phone',rNote:'Note',
+  thanks:'Thank you',done:'We have your address, {n}. Your invitation will be on its way.',again:'Send another address',
+  badLink:'This link is not complete',inactive:'This link is not active',askAgain:'Ask the couple to send you the link again.',
+  closed:'This form is closed',closedP:'The couple are no longer collecting addresses here. Get in touch with them directly.',
+  noOpen:'Could not open the form',noOpenP:'Check your connection and reload the page.',
+  errClosed:'This form is no longer accepting addresses. Please contact the couple directly.',errSend:'That did not send. Check your connection and try again.',
+  docTitle:'Send us your address'},
+ el:{wait:'Μια στιγμή',waitP:'Η φόρμα ανοίγει.',
+  nameLong:'Το όνομά σας και όποιος άλλος είναι καλεσμένος σε αυτή τη διεύθυνση',name:'Το όνομά σας',last:'Επώνυμο',
+  hint:'Αρχίστε να γράφετε και επιλέξτε το όνομά σας από τη λίστα. Αν δεν υπάρχει, γράψτε το.',sugLabel:'Ονόματα καλεσμένων',
+  line1:'Διεύθυνση (οδός και αριθμός)',line2:'Διεύθυνση, 2η γραμμή (προαιρετικό)',city:'Πόλη',postcode:'Ταχ. κώδικας',region:'Νομός ή περιοχή (προαιρετικό)',country:'Χώρα',
+  email:'Email (προαιρετικό)',phone:'Τηλέφωνο (προαιρετικό)',note:'Κάτι που πρέπει να γνωρίζουμε; (προαιρετικό)',check:'Έλεγχος στοιχείων',
+  privacy:'Τα στοιχεία σας τα βλέπει μόνο το ζευγάρι, για να σας στείλει την πρόσκληση.',
+  rvH:'Είναι σωστά;',rvP:'Ελέγξτε τα στοιχεία σας και πατήστε επιβεβαίωση για να σταλούν.',confirm:'Επιβεβαίωση και αποστολή',back:'Πίσω για αλλαγές',sending:'Αποστολή…',
+  rName:'Όνομα',rAddr:'Διεύθυνση',rEmail:'Email',rPhone:'Τηλέφωνο',rNote:'Σημείωση',
+  thanks:'Ευχαριστούμε',done:'Λάβαμε τη διεύθυνσή σας, {n}. Η πρόσκλησή σας θα είναι σύντομα στον δρόμο.',again:'Αποστολή άλλης διεύθυνσης',
+  badLink:'Ο σύνδεσμος δεν είναι πλήρης',inactive:'Ο σύνδεσμος δεν είναι ενεργός',askAgain:'Ζητήστε από το ζευγάρι να σας στείλει ξανά τον σύνδεσμο.',
+  closed:'Η φόρμα έχει κλείσει',closedP:'Το ζευγάρι δεν συγκεντρώνει πλέον διευθύνσεις εδώ. Επικοινωνήστε απευθείας μαζί τους.',
+  noOpen:'Η φόρμα δεν άνοιξε',noOpenP:'Ελέγξτε τη σύνδεσή σας και ανανεώστε τη σελίδα.',
+  errClosed:'Η φόρμα δεν δέχεται πλέον διευθύνσεις. Επικοινωνήστε απευθείας με το ζευγάρι.',errSend:'Η αποστολή απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.',
+  docTitle:'Στείλτε μας τη διεύθυνσή σας'}};
+var LANG='en';
+try{ LANG=localStorage.getItem('addr-lang')||''; }catch(e){ LANG=''; }
+if(LANG!=='en'&&LANG!=='el') LANG=/^el\b/i.test(navigator.language||'')?'el':'en';
+function t(k){ return T[LANG][k]||T.en[k]||''; }
+function paint(){
+  document.documentElement.lang=LANG;
+  $('lang-en').setAttribute('aria-pressed',String(LANG==='en')); $('lang-el').setAttribute('aria-pressed',String(LANG==='el'));
+  Array.prototype.forEach.call(document.querySelectorAll('[data-t]'),function(n){ n.textContent=t(n.getAttribute('data-t')); });
+  $('state-h').textContent=t(stateKeys[0]); $('state-p').textContent=t(stateKeys[1]);
+  $('names-l').textContent=t(GUESTS.length?'name':'nameLong'); $('sug').setAttribute('aria-label',t('sugLabel'));
+  if(FORM){ document.title=String(FORM.title||t('docTitle')); $('f-title').textContent=String(FORM.title||'');          // textContent: never treated as markup
+    $('f-message').textContent=String((LANG==='el'&&FORM.messageEl)||FORM.message||''); }
+  if(doneName) $('done-p').textContent=t('done').replace('{n}',doneName);
+  if(errKey) $('f-err').textContent=t(errKey);
+  if(pending&&!$('review').hidden) review();
+}
+function setLang(l){ LANG=l; try{ localStorage.setItem('addr-lang',l); }catch(e){} paint(); }
+$('lang-en').onclick=function(){ setLang('en'); }; $('lang-el').onclick=function(){ setLang('el'); };
+
 function show(id){ ['state','form','review','done'].forEach(function(x){ $(x).hidden=(x!==id); }); window.scrollTo(0,0); }
-function say(h,p){ $('state-h').textContent=h; $('state-p').textContent=p; show('state'); }
+function say(h,p){ stateKeys=[h,p]; paint(); show('state'); }
 var token=(location.hash||'').slice(1).toUpperCase().replace(/[^A-Z0-9]/g,''), ref=null;
 
 function start(){
-  if(token.length!==20||!window.firebase||!window.FIREBASE_CONFIG){ say('This link is not complete','Ask the couple to send you the link again.'); return; }
+  if(token.length!==20||!window.firebase||!window.FIREBASE_CONFIG){ say('badLink','askAgain'); return; }
   firebase.initializeApp(window.FIREBASE_CONFIG);
   // A silent, anonymous sign-in: the database only accepts writes from signed-in visitors.
   firebase.auth().signInAnonymously().then(function(){
@@ -134,22 +199,29 @@ function start(){
     return ref.get();
   }).then(function(d){
     var f=d&&d.exists?d.data():null;
-    if(!f){ say('This link is not active','Ask the couple to send you the link again.'); return; }
-    if(!f.open){ say('This form is closed','The couple are no longer collecting addresses here. Get in touch with them directly.'); return; }
-    document.title=String(f.title||'Send us your address');
-    $('f-title').textContent=String(f.title||''); $('f-message').textContent=String(f.message||'');   // textContent: never treated as markup
+    if(!f){ say('inactive','askAgain'); return; }
+    if(!f.open){ say('closed','closedP'); return; }
+    FORM=f;
     // Names the couple chose to offer as suggestions (names only). With a list, the name box becomes a picker
     // and the browser's own autofill is turned off for it, so the two drop-downs do not sit on top of each other.
     GUESTS=(Array.isArray(f.guests)?f.guests:[]).filter(function(n){ return typeof n==='string'&&n.trim(); }).slice(0,600);
-    if(GUESTS.length){ $('names-l').textContent='Your name'; $('names-hint').hidden=false; $('names').setAttribute('autocomplete','off'); $('names').setAttribute('role','combobox'); }
-    show('form');
-  }).catch(function(){ say('Could not open the form','Check your connection and reload the page.'); });
+    if(GUESTS.length){ $('names-hint').hidden=false; $('names').setAttribute('autocomplete','off'); $('names').setAttribute('role','combobox'); }
+    paint(); show('form');
+  }).catch(function(){ say('noOpen','noOpenP'); });
 }
 
 /* ---- name suggestions ----
    Picking a name puts it in the box exactly as the couple wrote it, which is what lets their guest list recognise
-   the reply and attach the address to the right person. A name typed by hand that is not on the list still sends. */
-function fold(t){ t=String(t||'').toLowerCase(); try{ t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){} return t.replace(/\s+/g,' ').trim(); }   // case, accents and spacing ignored
+   the reply and attach the address to the right person. A name typed by hand that is not on the list still sends.
+
+   Greek keyboard: names are compared after being reduced to plain Latin letters, so a guest typing "Μαρ" on a Greek
+   keyboard finds "Maria" on a list written in English, and "mar" finds "Μαρία" on a list written in Greek. The
+   letter-for-letter conversion is the common one (η, ι to i; ου to ou; μπ to b; θ to th ...). It cannot know that
+   Γιώργος is also written George, so such a guest simply types the name in and it still sends. */
+var GR={'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','ς':'s','τ':'t','υ':'y','φ':'f','χ':'ch','ψ':'ps','ω':'o'};
+function fold(t){ t=String(t||'').toLowerCase(); try{ t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){}
+  t=t.replace(/ου/g,'ou').replace(/μπ/g,'b').replace(/ντ/g,'d').replace(/γκ/g,'g').replace(/γγ/g,'ng').replace(/[α-ω]/g,function(c){ return GR[c]||c; });
+  return t.replace(/\s+/g,' ').trim(); }   // case, accents, spacing and alphabet ignored
 var sugAt=-1;
 function sugItems(){ return Array.prototype.slice.call($('sug').children); }
 function sugClose(){ $('sug').hidden=true; $('sug').textContent=''; sugAt=-1; $('names').setAttribute('aria-expanded','false'); $('names').removeAttribute('aria-activedescendant'); }
@@ -186,32 +258,32 @@ $('names').addEventListener('keydown',function(e){
 function fullName(n,l){ n=String(n||'').trim().replace(/\s+/g,' '); l=String(l||'').trim().replace(/\s+/g,' '); if(!l||!n) return n;
   var fn=fold(n), fl=fold(l); return (fn===fl||fn.slice(-fl.length-1)===' '+fl)?n:n+' '+l; }
 function rvRow(label,text){ if(!text) return; var dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=label; dd.textContent=text; $('rv').appendChild(dt); $('rv').appendChild(dd); }
+function review(){ var d=pending; $('rv').textContent='';
+  rvRow(t('rName'),d.names); rvRow(t('rAddr'),[d.line1,d.line2,[d.postcode,d.city].filter(Boolean).join(' '),d.region,d.country].filter(Boolean).join('\n'));
+  rvRow(t('rEmail'),d.email); rvRow(t('rPhone'),d.phone); rvRow(t('rNote'),d.note); }
 $('form').addEventListener('submit',function(e){
   e.preventDefault(); sugClose();
   var d={created:new Date().toISOString()};
   FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); });
   d.names=fullName(d.names,$('last').value);
   if(!d.names||!d.line1||!d.city||!d.country) return;
-  // Typed by hand but the same as a listed name apart from capitals, accents or spacing: use the listed spelling.
+  // Typed by hand but the same as a listed name apart from capitals, accents, spacing or alphabet: use the listed spelling.
   var hit=GUESTS.filter(function(n){ return fold(n)===fold(d.names); })[0]; if(hit) d.names=hit.slice(0,120);
-  pending=d; $('rv').textContent=''; $('f-err').hidden=true;
-  rvRow('Name',d.names); rvRow('Address',[d.line1,d.line2,[d.postcode,d.city].filter(Boolean).join(' '),d.region,d.country].filter(Boolean).join('\n'));
-  rvRow('Email',d.email); rvRow('Phone',d.phone); rvRow('Note',d.note);
+  pending=d; errKey=''; $('f-err').hidden=true; review();
   show('review'); $('confirm').focus();
 });
 $('back').onclick=function(){ show('form'); };
 $('confirm').onclick=function(){
   var d=pending; if(!d) return;
-  var btn=$('confirm'); btn.disabled=true; $('back').disabled=true; btn.textContent='Sending…'; $('f-err').hidden=true;
+  var btn=$('confirm'); btn.disabled=true; $('back').disabled=true; btn.textContent=t('sending'); errKey=''; $('f-err').hidden=true;
   ref.collection('submissions').add(d).then(function(){
-    $('done-p').textContent='We have your address, '+d.names.split(/[,&]| and /)[0].trim()+'. Your invitation will be on its way.';
-    pending=null; $('form').reset(); show('done');
+    doneName=d.names.split(/[,&]| and /)[0].trim(); pending=null; $('form').reset(); paint(); show('done');
   }).catch(function(err){
-    $('f-err').textContent=(err&&err.code==='permission-denied')?'This form is no longer accepting addresses. Please contact the couple directly.':'That did not send. Check your connection and try again.';
-    $('f-err').hidden=false;
-  }).then(function(){ btn.disabled=false; $('back').disabled=false; btn.textContent='Confirm and send'; });
+    errKey=(err&&err.code==='permission-denied')?'errClosed':'errSend'; $('f-err').textContent=t(errKey); $('f-err').hidden=false;
+  }).then(function(){ btn.disabled=false; $('back').disabled=false; btn.textContent=t('confirm'); });
 };
 $('again').onclick=function(){ show('form'); $('names').focus(); };
+paint();
 start();
 </script>
 </body>
