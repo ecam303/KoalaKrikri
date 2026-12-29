@@ -769,7 +769,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,gf:{rsvp:'all',side:'all',from:'all',inv:'all',sort:'name'},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='46';   // shown under Household, so two phones can be compared
+var APP_VERSION='47';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1485,7 +1485,9 @@ $('sheet-gen').addEventListener('submit',function(e){
 });
 
 /* ---------- wedding ---------- */
-var WSUBS=[['checklist','Checklist'],['budget','Budget'],['guests','Guests'],['vendors','Vendors'],['ideas','Ideas'],['mood','Mood board']];
+// The mood board sub-tab was taken out (Ideas covers it). Its code and stored pictures are kept, because the pictures
+// attached to ideas are stored the same way; putting ['mood','Mood board'] back in this list brings the board back.
+var WSUBS=[['checklist','Checklist'],['budget','Budget'],['guests','Guests'],['vendors','Vendors'],['ideas','Ideas']];
 // Checklist stages, with how many months before the day each one falls (used to show a "by" date).
 var WHEN=[['12m','12 months or more before',12],['9m','About 9 months before',9],['6m','About 6 months before',6],['3m','About 3 months before',3],
   ['1m','The final month',1],['1w','The final week',0],['any','Any time',null],['after','After the wedding',null]];
@@ -1923,7 +1925,7 @@ $('mood-file').addEventListener('change',function(){ addPictures(this.files); th
 // possible on a phone, where there is no Ctrl+V. The browser asks for permission the first time.
 // `target` is an idea's id when the picture should be attached to that idea, otherwise it goes on the board.
 async function pastePicture(target){
-  if(!navigator.clipboard||!navigator.clipboard.read){ toast('This browser cannot read pictures from the clipboard. On a computer, open the mood board and press Ctrl+V (Cmd+V on a Mac).'); return; }
+  if(!navigator.clipboard||!navigator.clipboard.read){ toast('This browser cannot read pictures from the clipboard. Try "Add picture" instead.'); return; }
   try{
     var items=await navigator.clipboard.read(), files=[];
     for(var i=0;i<items.length;i++){
@@ -2037,7 +2039,7 @@ var ITAGS=[['','No label'],['Venue','Venue'],['Food','Food and drink'],['Music',
 function ideaForm(x){
   openForm({title:x?'Edit idea':'Add idea',note:x?theirNote(x):null,
     fields:[{id:'title',label:'Title',type:'text',value:x?x.title:'',required:true,max:80},{id:'tag',label:'Label',type:'select',options:ITAGS,value:x?x.tag:''},
-      {id:'link',label:'Link (optional). Its picture is added to the mood board.',type:'text',value:x?x.link:'',max:500,placeholder:'www.example.com/page'},
+      {id:'link',label:'Link (optional). Its picture is added to the idea.',type:'text',value:x?x.link:'',max:500,placeholder:'www.example.com/page'},
       {id:'body',label:'Notes and details',type:'textarea',value:x?x.body:''}].concat(x?viewFields(x):[]),
     onSave:function(v){ var link=cleanLink(v.link);
       if(link===null){ toast('That link was not saved because it is not a web address.'); link=x?(x.link||''):''; }
