@@ -297,6 +297,7 @@ textarea{min-height:180px;resize:vertical}
   .pin{display:block;width:100%;padding:0;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);break-inside:avoid;text-align:left}
   .pin img{display:block;width:100%;height:auto}
   .pin.match,.note.match{box-shadow:0 0 0 2px var(--ok)}
+  .pinlink{display:block;padding:0 8px 6px;font-size:12px;font-weight:600;color:var(--brand);overflow-wrap:anywhere}
   .pinimg{display:block;width:100%;padding:0;border:0;background:none;position:relative}
   .vbadge{position:absolute;top:6px;left:6px;background:var(--pist);color:#173524;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
   .vbadge.split{background:var(--pa)}
@@ -733,7 +734,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='26';   // shown under Household, so two phones can be compared
+var APP_VERSION='27';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1675,10 +1676,21 @@ function colourForm(i){
       if(cur) cols[i]=item; else cols.push(item); save(dref('wedding','palette').set({colours:cols.slice(0,24)})); },
     onDelete:cur?function(){ cols.splice(i,1); save(dref('wedding','palette').set({colours:cols})); }:null,deleteText:'Remove colour'});
 }
+// A picture can carry one web link (the shop, the venue's site, where it was found).
+// Only ordinary web addresses are kept; "www.example.com" is accepted and stored as https.
+function cleanLink(v){
+  v=String(v||'').trim(); if(!v) return '';
+  if(!/^https?:\/\//i.test(v)) v='https://'+v;
+  try{ var u=new URL(v); return (u.protocol==='https:'||u.protocol==='http:')&&u.hostname.indexOf('.')>0?u.href:null; }catch(e){ return null; }
+}
+function linkHost(v){ try{ return new URL(v).hostname.replace(/^www\./,''); }catch(e){ return 'link'; } }
 function pinForm(p){
   openForm({title:'Picture',image:p.data,note:theirNote(p),
-    fields:[{id:'tag',label:'Label',type:'select',options:MTAGS,value:p.tag||''},{id:'note',label:'Caption (optional)',type:'text',value:p.note,max:120}].concat(viewFields(p)),
-    onSave:function(v){ save(dref('wmood',p.id).update(viewValues(v,{tag:v.tag,note:v.note}))); },onDelete:function(){ save(dref('wmood',p.id).delete()); },deleteText:'Remove picture'});
+    fields:[{id:'tag',label:'Label',type:'select',options:MTAGS,value:p.tag||''},{id:'note',label:'Caption (optional)',type:'text',value:p.note,max:120},
+      {id:'link',label:'Link (optional)',type:'text',value:p.link,max:500,placeholder:'www.example.com/page'}].concat(viewFields(p)),
+    onSave:function(v){ var link=cleanLink(v.link);
+      if(link===null){ toast('That link was not saved because it is not a web address. Open the picture to try again.'); link=p.link||''; }
+      save(dref('wmood',p.id).update(viewValues(v,{tag:v.tag,note:v.note,link:link}))); },onDelete:function(){ save(dref('wmood',p.id).delete()); },deleteText:'Remove picture'});
 }
 function wMood(){
   moodSubscribe();
@@ -1702,13 +1714,14 @@ function wMood(){
   if(!list.length) out.push(el('p',{class:'empty',text:'No pictures match these filters.'}));
   // The grid is rebuilt only when its contents really change. Other updates (a bill ticking over on the
   // other phone, say) reuse the same picture elements, so images never flash or reload.
-  var sig=S.me+'|'+S.moodFilter+'|'+S.moodVF+'|'+list.map(function(p){ return [p.id,p.tag||'',p.note||'',p.vA||0,p.vB||0,p.cA||'',p.cB||''].join(':'); }).join(',');
+  var sig=S.me+'|'+S.moodFilter+'|'+S.moodVF+'|'+list.map(function(p){ return [p.id,p.tag||'',p.note||'',p.link||'',p.vA||0,p.vB||0,p.cA||'',p.cB||''].join(':'); }).join(',');
   if(sig!==S.moodSig||!S.moodGrid){ S.moodSig=sig;
     S.moodGrid=el('div',{class:'mood'},list.map(function(p){
       return el('div',{class:'pin'+(voteState(p.vA,p.vB)==='match'?' match':'')},[
         el('button',{class:'pinimg',type:'button','aria-label':'Open picture'+(p.note?': '+p.note:''),onclick:function(){pinForm(p);}},[
           el('img',{src:p.data,alt:p.note||p.tag||'Mood board picture',width:p.w||null,height:p.h||null,loading:'lazy'}),vBadge(p)]),
         el('span',{class:'pincap'},[el('i',{class:'dot '+(p.by==='B'?'b':'a')}),[p.tag,p.note].filter(Boolean).join(' · ')||('Added by '+nm(p.by==='B'?'B':'A').toLowerCase())]),
+        (p.link&&cleanLink(p.link))?el('a',{class:'pinlink',href:cleanLink(p.link),target:'_blank',rel:'noopener noreferrer',text:linkHost(p.link)+' ↗'}):null,
         voteRow('wmood',p)]); })); }
   if(list.length) out.push(S.moodGrid);
   var both=valid.filter(function(p){ return voteState(p.vA,p.vB)==='match'; }).length;
