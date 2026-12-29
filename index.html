@@ -769,7 +769,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,gf:{rsvp:'all',side:'all',from:'all',inv:'all',sort:'name'},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='45';   // shown under Household, so two phones can be compared
+var APP_VERSION='46';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1625,12 +1625,12 @@ function guestForm(g){
         options:[['','No, this is a separate guest']].concat(waiting.map(function(o){ return [o.id,'Yes: '+guestLabel(o)]; }))}]:[]),
     onSave:function(v){ v.sent=v.sent==='1'; var to=v.same; delete v.same;
       if(g&&to){ var t=S.wguests.filter(function(o){ return o.id===to; })[0]; if(t){
-        var u={addr:v.addr,subId:g.subId,sent:v.sent||!!t.sent}, ln=v.last||lastFrom(t,v.name); if(ln&&!t.last) u.last=ln;   // the last name comes across too
+        var u={addr:v.addr,subId:g.subId,subIds:(Array.isArray(g.subIds)?g.subIds:[g.subId]),subAt:g.subAt||'',sent:v.sent||!!t.sent}, ln=v.last||lastFrom(t,v.name); if(ln&&!t.last) u.last=ln;   // the last name comes across too
         ['email','phone','from','diet','note'].forEach(function(k){ if(v[k]&&!t[k]) u[k]=v[k]; });
         save(dref('wguests',t.id).update(u)); save(dref('wguests',g.id).delete()); return; } }
       if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
     // Removing a guest who came in through the address form removes their reply too, or it would re-add them.
-    onDelete:g?function(){ if(g.subId&&S.gformToken) save(gformRef().collection('submissions').doc(g.subId).delete()); save(dref('wguests',g.id).delete()); }:null,deleteText:'Remove guest'});
+    onDelete:g?function(){ if(S.gformToken) (Array.isArray(g.subIds)?g.subIds:[g.subId]).filter(Boolean).forEach(function(i){ save(gformRef().collection('submissions').doc(i).delete()); }); save(dref('wguests',g.id).delete()); }:null,deleteText:'Remove guest'});
 }
 /* address form for guests */
 // Guests get a link to a separate page (address.html) that can do exactly one thing: add an address.
@@ -1722,8 +1722,9 @@ function lastFrom(g,replyName){
 function importReplies(){
   if(!S.wguestsLoaded||!S.gsubs.length||!S.root) return;
   var norm=nameFold;
-  S.gsubs.forEach(function(x){
-    if(S.wguests.some(function(g){ return g.subId===x.id||g.id==='sub_'+x.id; })) return;
+  // Oldest first, so when one person has replied twice the later reply is the one that ends up on their row.
+  S.gsubs.slice().sort(function(a,b){ return String(a.created||'').localeCompare(String(b.created||'')); }).forEach(function(x){
+    if(S.wguests.some(function(g){ return g.subId===x.id||g.id==='sub_'+x.id||(Array.isArray(g.subIds)&&g.subIds.indexOf(x.id)>=0); })) return;
     var lines=addrText(x).split('\n').slice(1).join('\n'), from=[x.city,x.country].filter(Boolean).join(', ');
     var same=S.wguests.filter(function(g){ return !g.subId&&(norm(guestLabel(g))===norm(x.names)||norm(g.name)===norm(x.names)); })[0];
     // No exact match: a guest often picks their name and then adds to it ("Rosie" becomes "Rosie C"), or leaves part off.
@@ -1734,9 +1735,17 @@ function importReplies(){
       var starts=function(a,b){ return a.length>0&&a.length<=b.length&&a.every(function(w,i){ return w===b[i]; }); };
       var near=S.wguests.filter(function(g){ if(g.subId||g.addr) return false; var gw=words(guestLabel(g)), g1=words(g.name); return starts(gw,rw)||starts(rw,gw)||starts(g1,rw); });
       if(near.length===1) same=near[0]; }
-    if(same){ var u={addr:lines,subId:x.id}, ln=lastFrom(same,x.names); if(ln) u.last=ln; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
+    // A second reply from someone who already sent an address (they moved, or fixed a typo) updates that same guest
+    // instead of adding them again. Every reply used is remembered on the guest (subIds), so none is imported twice,
+    // and the newest one by time supplies the address.
+    var again=same?null:S.wguests.filter(function(g){ return g.subId&&(norm(guestLabel(g))===norm(x.names)||norm(g.name)===norm(x.names)); })[0];
+    if(again){ var prev=S.gsubs.filter(function(o){ return o.id===again.subId; })[0], was=String(again.subAt||(prev&&prev.created)||'');
+      var ids=(Array.isArray(again.subIds)?again.subIds:[again.subId]).filter(function(i){ return i!==x.id; }).concat([x.id]), up={subIds:ids};
+      if(String(x.created||'')>=was){ up.addr=lines; up.subId=x.id; up.subAt=x.created||''; if(x.email) up.email=x.email; if(x.phone) up.phone=x.phone; if(from) up.from=from; }
+      save(dref('wguests',again.id).update(up)); return; }
+    if(same){ var u={addr:lines,subId:x.id,subIds:[x.id],subAt:x.created||''}, ln=lastFrom(same,x.names); if(ln) u.last=ln; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
     else { var ppl=splitNames(x.names); save(dref('wguests','sub_'+x.id).set({name:ppl[0].n||'Guest',last:ppl[0].l,others:ppl.slice(1),from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
-      sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()})); }
+      sent:false,subId:x.id,subIds:[x.id],subAt:x.created||'',by:S.me,created:x.created||new Date().toISOString()})); }
   });
 }
 function addrText(x){ return [x.names,x.line1,x.line2,[x.postcode,x.city].filter(Boolean).join(' '),x.region,x.country].filter(Boolean).join('\n'); }
