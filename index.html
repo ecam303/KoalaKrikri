@@ -461,7 +461,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
 
 <div class="backdrop" id="backdrop" hidden>
   <form class="sheet" id="sheet-bill" hidden>
-    <h2 id="bill-h">Add bill</h2>
+    <h2 id="bill-h">Add bill or expense</h2>
     <div class="chips" id="bill-chips"></div>
     <label for="b-title">What is it for?<input type="text" id="b-title" maxlength="60" required placeholder="Electricity" autocomplete="off"></label>
     <div class="two">
@@ -769,7 +769,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,gf:{rsvp:'all',side:'all',from:'all',inv:'all',sort:'name'},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='47';   // shown under Household, so two phones can be compared
+var APP_VERSION='48';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -979,7 +979,7 @@ function shareLabels(){
 $('b-share').addEventListener('input',shareLabels); $('b-amount').addEventListener('input',shareLabels);
 function openBill(b){
   S.editBill=b||null;
-  $('bill-h').textContent=b?'Edit bill':'Add bill';
+  $('bill-h').textContent=b?'Edit bill':'Add bill or expense';
   $('b-title').value=b?b.title:''; pressChip('bill-chips',b?b.title:''); $('b-amount').value=b?((b.cents||0)/100).toFixed(2):'';
   $('b-due').value=b?(b.due||''):today(); $('b-recur').value=b?(b.recur||'none'):'none';
   var a=b?(b.shareA==null?50:b.shareA):50; $('b-share').value=S.me==='A'?a:100-a;
@@ -995,11 +995,12 @@ function chips(boxId,inputId,names){
     return el('button',{class:'chipbtn',type:'button','aria-pressed':'false',text:n,onclick:function(){
       box.querySelectorAll('.chipbtn').forEach(function(c){ c.setAttribute('aria-pressed',c.textContent===n?'true':'false'); });
       var inp=$(inputId); if(n==='Other'){ inp.value=''; inp.focus(); } else inp.value=n;
+      if(boxId==='bill-chips'&&n==='Groceries') $('b-due').value='';   // a grocery shop has no due date, so the pre-filled one is cleared
     }});
   }));
 }
 function pressChip(boxId,value){ $(boxId).querySelectorAll('.chipbtn').forEach(function(c){ c.setAttribute('aria-pressed',c.textContent===value?'true':'false'); }); }
-chips('bill-chips','b-title',['Apothiki','Electricity','Water','Other']);
+chips('bill-chips','b-title',['Groceries','Apothiki','Electricity','Water','Other']);
 chips('exp-chips','x-title',['Groceries','Eating out','Household','Other']);
 // A bill does not have to have a due date. A repeat needs one to count from, so clearing the date also turns repeating off.
 $('b-due-x').onclick=function(){ $('b-due').value=''; $('b-recur').value='none'; };
