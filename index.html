@@ -391,6 +391,8 @@ nav a:focus-visible{outline-color:#fff;outline-offset:-3px}
 nav .badge{background:#fff;color:#1f3a9e}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
+.more{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:-6px}
+.morerow{display:flex;gap:8px;align-self:stretch}.morerow input{flex:1;min-width:0}
 .chipbtn{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
 .chipbtn[aria-pressed="true"]{background:var(--brand);color:#fff;border-color:var(--brand)}
 body>.backdrop{position:fixed;inset:0;background:rgba(8,16,18,.55);display:flex;align-items:flex-end;justify-content:center;z-index:5}
@@ -712,7 +714,7 @@ function weddingTotals(costs,cats,total){
 // Guests: "people" counts plus-ones too, which is the number the venue and caterer need.
 function guestCounts(guests){
   var r={names:guests.length,people:0,todo:0,invited:0,yes:0,no:0,maybe:0,yesPeople:0};
-  guests.forEach(function(g){ var n=1+Math.max(0,g.plus||0), k=r[g.rsvp]===undefined||g.rsvp==='names'||g.rsvp==='people'||g.rsvp==='yesPeople'?'todo':g.rsvp;
+  guests.forEach(function(g){ var n=1+(Array.isArray(g.others)?g.others.length:0)+Math.max(0,g.plus||0), k=r[g.rsvp]===undefined||g.rsvp==='names'||g.rsvp==='people'||g.rsvp==='yesPeople'?'todo':g.rsvp;
     r.people+=n; r[k]+=1; if(k==='yes') r.yesPeople+=n; });
   return r;
 }
@@ -757,7 +759,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='34';   // shown under Household, so two phones can be compared
+var APP_VERSION='35';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1437,6 +1439,14 @@ function openForm(spec){
   if(spec.image) kids.push(el('img',{class:'big-img',src:spec.image,alt:''}));
   if(spec.note) kids.push(el('p',{style:'margin:0;color:var(--muted)',text:spec.note}));
   spec.fields.forEach(function(fd){ var id='gf-'+fd.id, inp;
+    if(fd.type==='more'){
+      // A "+" button that adds one more text box each time it is pressed; each box has its own remove button.
+      var box=el('div',{id:id,class:'more'}), addB=el('button',{class:'chipbtn',type:'button',text:'+ '+fd.addText});
+      var addRow=function(val,focus){ if(box.querySelectorAll('input').length>=(fd.limit||8)) return;
+        var i=el('input',{type:'text',maxlength:fd.max||80,autocomplete:'off',placeholder:fd.placeholder,'aria-label':fd.label}); i.value=val||'';
+        var row=el('div',{class:'morerow'},[i,el('button',{class:'chipbtn',type:'button','aria-label':'Remove this '+fd.label.toLowerCase(),text:'✕',onclick:function(){ row.remove(); }})]);
+        box.insertBefore(row,addB); if(focus) i.focus(); };
+      addB.onclick=function(){ addRow('',true); }; box.appendChild(addB); (fd.value||[]).forEach(function(v){ addRow(v); }); kids.push(box); return; }
     if(fd.type==='select') inp=el('select',{id:id},fd.options.map(function(o){ return el('option',{value:o[0],text:o[1]}); }));
     else if(fd.type==='textarea') inp=el('textarea',{id:id,maxlength:4000});
     else inp=el('input',{id:id,type:fd.type==='date'?'date':(fd.type==='color'?'color':'text'),inputmode:fd.type==='money'?'decimal':(fd.type==='number'?'numeric':null),
@@ -1449,7 +1459,9 @@ function openForm(spec){
 }
 $('sheet-gen').addEventListener('submit',function(e){
   e.preventDefault(); if(!GEN) return; var v={};
-  for(var i=0;i<GEN.fields.length;i++){ var fd=GEN.fields[i], id='gf-'+fd.id, raw=$(id).value;
+  for(var i=0;i<GEN.fields.length;i++){ var fd=GEN.fields[i], id='gf-'+fd.id;
+    if(fd.type==='more'){ v[fd.id]=Array.prototype.map.call($(id).querySelectorAll('input'),function(x){ return x.value.trim(); }).filter(Boolean); continue; }
+    var raw=$(id).value;
     if(fd.type==='money'){ var c=optCents(raw); if(c===undefined||(fd.required&&!(c>0))) return badNumber(id); v[fd.id]=c; }
     else if(fd.type==='number'){ var n=raw.trim()===''?0:parseInt(raw,10); if(!(n>=0)||n>50){ toast('Enter a whole number, such as 0 or 1.'); $(id).focus(); return; } v[fd.id]=n; }
     else { v[fd.id]=String(raw).trim(); if(fd.required&&!v[fd.id]) return; } }
@@ -1573,12 +1585,16 @@ function wBudget(){
 }
 
 /* guests */
+// One row of the guest list is one invitation: a main name, any further named guests (a couple, a family),
+// and a count of extras who have no name yet. Shown together as "Sam & Jo" or "Sam, Jo & Alex".
+function guestLabel(g){ var a=[String(g.name||'')].concat(Array.isArray(g.others)?g.others:[]).filter(Boolean); return a.length>1?a.slice(0,-1).join(', ')+' & '+a[a.length-1]:(a[0]||''); }
 function guestForm(g){
   openForm({title:g?'Edit guest':'Add guest',fields:[{id:'name',label:'Name',type:'text',value:g?g.name:'',required:true,max:60},
+      {id:'others',label:'Guest',type:'more',addText:'Add another guest on this invitation',value:g&&g.others||[],max:60,limit:8,placeholder:'Second guest\'s name'},
       {id:'from',label:'Where from',type:'text',value:g?g.from:'',max:40,placeholder:'Athens'},
       {id:'side',label:'Whose side',type:'select',options:WHO3(),value:g?g.side:'AB'},
       {id:'rsvp',label:'RSVP',type:'select',options:RSVP,value:g?g.rsvp:'todo'},
-      {id:'plus',label:'Extra people coming with them',type:'number',value:g?(g.plus||0):0},
+      {id:'plus',label:'Extra people without a name yet (a plus-one, children)',type:'number',value:g?(g.plus||0):0},
       {id:'diet',label:'Dietary needs (optional)',type:'text',value:g?g.diet:'',max:80},{id:'note',label:'Note (optional)',type:'text',value:g?g.note:'',max:200},
       {id:'addr',label:'Postal address (optional)',type:'textarea',value:g?g.addr:''},{id:'email',label:'Email (optional)',type:'text',value:g?g.email:'',max:120},
       {id:'phone',label:'Phone (optional)',type:'text',value:g?g.phone:'',max:40},{id:'sent',label:'Invitation',type:'select',options:[['','Not sent yet'],['1','Sent']],value:g&&g.sent?'1':''}],
@@ -1616,25 +1632,34 @@ function gformSubscribe(){
           // Listen for replies as soon as this device is on the list (straight away for the device that made
           // the form; for a newer device, the moment another of your devices has added it).
           if(mine&&!S.gListening){ S.gListening=true; gformListenReplies(); }
-          if(!mine) S.gDenied=true; }
+          if(!mine) S.gDenied=true; gformSyncNames(); }
         if(S.tab==='wedding') renderWedding();
       },function(){}));
     }
     if(S.tab==='wedding') renderWedding();
   },function(){ S.gformSub=false; }));
 }
+// The guests' page offers names to pick from as someone types. That page cannot read the household's data, so
+// the names (and nothing else about a guest) are copied onto the form itself, where the page can read them.
+// Any cleared device keeps the copy in step with the guest list; sorted plainly, so two devices write the same list.
+function gformNames(){ var seen={}, out=[]; S.wguests.forEach(function(g){ var n=guestLabel(g).trim().replace(/\s+/g,' ').slice(0,120), k=n.toLowerCase(); if(n&&!seen[k]){ seen[k]=1; out.push(n); } }); return out.sort().slice(0,600); }
+function gformSyncNames(){
+  var f=S.gform; if(!f||!S.wguestsLoaded||!S.gformToken||(f.readers||[]).indexOf(S.uid)<0) return;
+  var want=f.suggest===false?[]:gformNames(); if(JSON.stringify(want)!==JSON.stringify(f.guests||[])) save(gformRef().update({guests:want}));
+}
 function gformEdit(){
   var f=S.gform, names=rawName('A')+' & '+rawName('B');
-  openForm({title:f?'Address form wording':'Create address form',note:'Guests see this at the top of the page. They can only send their address; they cannot see anything in Folia.',
+  openForm({title:f?'Address form wording':'Create address form',note:'Guests see this at the top of the page. They can only send their address. With name suggestions on, the page shows names from your guest list as someone types, and nothing else from Folia.',
     fields:[{id:'title',label:'Heading',type:'text',value:f?f.title:names,required:true,max:60},
-      {id:'message',label:'Message',type:'textarea',value:f?f.message:'We are getting married! Please send us your postal address so we can post your invitation.'}],
+      {id:'message',label:'Message',type:'textarea',value:f?f.message:'We are getting married! Please send us your postal address so we can post your invitation.'},
+      {id:'suggest',label:'Name suggestions as guests type',type:'select',value:f&&f.suggest===false?'0':'1',options:[['1','On: guests pick their name from your guest list'],['0','Off: guests type their name themselves']]}],
     saveText:f?'Save':'Create form',
     onSave:function(v){
-      if(f){ save(gformRef().update({title:v.title,message:v.message.slice(0,600)})); return; }
+      if(f){ save(gformRef().update({title:v.title,message:v.message.slice(0,600),suggest:v.suggest!=='0'})); return; }
       // The form is created first, and only recorded against the household once that worked, so a refusal
       // (the new database rules not published yet) leaves nothing half-made.
       var t=newCode();
-      gformRef(t).set({title:v.title,message:v.message.slice(0,600),open:true,readers:allDevices(),created:new Date().toISOString()})
+      gformRef(t).set({title:v.title,message:v.message.slice(0,600),suggest:v.suggest!=='0',guests:v.suggest!=='0'?gformNames():[],open:true,readers:allDevices(),created:new Date().toISOString()})
         .then(function(){ return dref('meta','guestform').set({token:t}); })
         .catch(function(e){ toast(e&&e.code==='permission-denied'?'Not created. The database rules need updating first: publish the new rules in the Firebase console, then try again.':'Not created. Check your connection, then try again.'); });
     }});
@@ -1650,7 +1675,7 @@ function importReplies(){
   S.gsubs.forEach(function(x){
     if(S.wguests.some(function(g){ return g.subId===x.id||g.id==='sub_'+x.id; })) return;
     var lines=addrText(x).split('\n').slice(1).join('\n'), from=[x.city,x.country].filter(Boolean).join(', ');
-    var same=S.wguests.filter(function(g){ return !g.subId&&norm(g.name)===norm(x.names); })[0];
+    var same=S.wguests.filter(function(g){ return !g.subId&&(norm(guestLabel(g))===norm(x.names)||norm(g.name)===norm(x.names)); })[0];
     if(same){ var u={addr:lines,subId:x.id}; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
     else save(dref('wguests','sub_'+x.id).set({name:x.names||'Guest',from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
       sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()}));
@@ -1660,7 +1685,7 @@ function addrText(x){ return [x.names,x.line1,x.line2,[x.postcode,x.city].filter
 function addressSection(out){
   gformSubscribe();
   out.push(head('Addresses for invites',S.gformToken&&S.gform?[smallBtn('Copy link',function(){ copy(gformLink(),'Link copied. Send it to your guests.'); })]:[]));
-  if(!S.gformToken){ out.push(el('p',{class:'empty',text:'Create a link to send to your guests. It opens a simple page where they type their postal address. They cannot see your guest list or anything else.'}),
+  if(!S.gformToken){ out.push(el('p',{class:'empty',text:'Create a link to send to your guests. It opens a simple page where they pick their name and type their postal address. They cannot see anything else in Folia.'}),
     el('button',{class:'btn small',type:'button',style:'align-self:flex-start',text:'Create address form',onclick:gformEdit})); return; }
   if(!S.gform){ out.push(el('p',{class:'empty',text:'Loading the address form…'})); return; }
   var f=S.gform;
@@ -1669,7 +1694,7 @@ function addressSection(out){
     el('div',{class:'slabrow'},[smallBtn('Edit wording',gformEdit,true),
       smallBtn(f.open?'Stop accepting replies':'Reopen the form',function(){ save(gformRef().update({open:!f.open})); },true),
       S.wguests.some(function(g){return g.addr;})?smallBtn('Copy all addresses',function(){ copy(S.wguests.filter(function(g){return g.addr;}).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); })
-        .map(function(g){ return g.name+'\n'+g.addr; }).join('\n\n'),'All addresses copied.'); },true):null])]));
+        .map(function(g){ return guestLabel(g)+'\n'+g.addr; }).join('\n\n'),'All addresses copied.'); },true):null])]));
   if(S.gDenied){ out.push(el('p',{class:'empty',text:'This device is not cleared to receive replies yet. Open Folia once on the device that created the form (it clears your other devices automatically), then come back here.'})); return; }
   out.push(el('p',{class:'meta',style:'padding:0 4px',text:S.gsubs.length?(S.gsubs.length+(S.gsubs.length===1?' reply so far, added to the guest list above with an outline heart.':' replies so far, each added to the guest list above with an outline heart.')):'No replies yet. Each one will appear in the guest list above with an outline heart beside the name.'}));
 }
@@ -1694,7 +1719,7 @@ function wGuests(){
       onclick:function(){ var u={sent:!g.sent}; if(!g.sent&&(g.rsvp||'todo')==='todo') u.rsvp='invited'; save(dref('wguests',g.id).update(u)); }}):null;
     return el('li',{class:'guest'},[
       el('div',{class:'gcell'},[el('button',{class:'gmain',type:'button','aria-label':'Edit '+g.name,onclick:function(){guestForm(g);}},[
-        el('span',{class:'title',text:g.name+(g.plus>0?' +'+g.plus:'')}),
+        el('span',{class:'title',text:guestLabel(g)+(g.plus>0?' +'+g.plus:'')}),
         el('span',{class:'meta'},[el('i',{class:'dot '+(g.side==='B'?'b':g.side==='A'?'a':'ab')}),[g.side==='AB'?'Both sides':(g.side===S.me?'Your side':rawName(g.side)+"'s side"),g.diet,g.note].filter(Boolean).join(' · ')])]),
       heart]),
       el('div',{class:'gside'},[g.from?el('span',{class:'from',text:g.from}):null,sel])]); })));
@@ -2120,7 +2145,7 @@ function enter(hid){
   [['bills','bills'],['groceries','groc'],['notes','notes'],['settlements','settles'],['events','events'],['trip','trip'],['tripsettle','tripsettle'],['budgetcats','bcats'],['budgetitems','bitems'],['goals','goals'],['cycle','cycle'],['wtasks','wtasks'],['wcats','wcats'],['wcosts','wcosts'],['wguests','wguests'],['wvendors','wvendors'],['wideas','wideas']].forEach(function(p){
     S.unsubs.push(col(p[0]).onSnapshot({includeMetadataChanges:true},function(q){
       S[p[1]]=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); settled(q.metadata);
-      if(p[1]==='wguests'){ S.wguestsLoaded=!q.metadata.fromCache||S.wguestsLoaded; importReplies(); }
+      if(p[1]==='wguests'){ S.wguestsLoaded=!q.metadata.fromCache||S.wguestsLoaded; importReplies(); gformSyncNames(); }
       render();
     },dead));
   });

@@ -34,6 +34,18 @@ textarea{min-height:80px;resize:vertical}
 button{font:inherit;font-weight:600;background:var(--brand) url(paper.jpg) 0 0/256px 128px;background-blend-mode:multiply;color:#fff;border:0;border-radius:999px;padding:13px 20px;cursor:pointer}
 button[disabled]{opacity:.6;cursor:default}
 .err{color:var(--bad);font-weight:600}
+/* Name suggestions: a list that drops down from the name box as the guest types. */
+.combo{position:relative}
+#sug{position:absolute;left:0;right:0;top:100%;z-index:5;margin:4px 0 0;padding:4px;list-style:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 22px rgba(20,31,82,.18);max-height:264px;overflow:auto}
+#sug li{padding:11px 10px;border-radius:7px;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer}
+#sug li[aria-selected="true"],#sug li:hover{background:#e6ebfa}
+.hint{font-weight:400}
+/* The check-before-sending card. */
+#rv{margin:0;display:flex;flex-direction:column;gap:10px}
+#rv dt{font-size:13px;font-weight:600;color:var(--muted)}
+#rv dd{margin:0;white-space:pre-line;font-size:17px;overflow-wrap:anywhere}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
 [hidden]{display:none!important}
 </style>
 
@@ -48,7 +60,10 @@ button[disabled]{opacity:.6;cursor:default}
   <form class="card" id="form" hidden>
     <h1 id="f-title"></h1>
     <p id="f-message" style="white-space:pre-line"></p>
-    <label for="names">Your name, and anyone else at this address who is invited<input id="names" maxlength="120" required autocomplete="name"></label>
+    <label for="names"><span id="names-l">Your name, and anyone else at this address who is invited</span>
+      <span class="combo"><input id="names" maxlength="120" required autocomplete="name" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+        <ul id="sug" role="listbox" aria-label="Names on the guest list" hidden></ul></span>
+      <span class="hint" id="names-hint" hidden>Start typing, then pick your name from the list. If it is not there, type it in full.</span></label>
     <label for="line1">Address line 1<input id="line1" maxlength="160" required autocomplete="address-line1"></label>
     <label for="line2">Address line 2 (optional)<input id="line2" maxlength="160" autocomplete="address-line2"></label>
     <div class="two">
@@ -64,10 +79,20 @@ button[disabled]{opacity:.6;cursor:default}
       <label for="phone">Phone (optional)<input id="phone" type="tel" maxlength="40" autocomplete="tel"></label>
     </div>
     <label for="note">Anything we should know? (optional)<textarea id="note" maxlength="300"></textarea></label>
-    <p class="err" id="f-err" hidden></p>
-    <button type="submit" id="f-send">Send my address</button>
+    <button type="submit" id="f-send">Check my address</button>
     <p class="muted" style="font-size:13px">Your details go only to the couple, for posting your invitation.</p>
   </form>
+
+  <div class="card" id="review" hidden>
+    <h1>Is this right?</h1>
+    <p class="muted">Check your details, then confirm to send them.</p>
+    <dl id="rv"></dl>
+    <p class="err" id="f-err" hidden></p>
+    <div class="row">
+      <button type="button" id="confirm">Confirm and send</button>
+      <button type="button" class="alt" id="back">Go back and change</button>
+    </div>
+  </div>
 
   <div class="card" id="done" hidden>
     <h1>Thank you</h1>
@@ -83,10 +108,12 @@ button[disabled]{opacity:.6;cursor:default}
 <script>
 // This page can do one thing: add an address to the form named after the # in its link.
 // It never learns the household's access code, and the database rules refuse it any read except
-// the form's own heading and message, so nothing else in the app is reachable from here.
+// the form's own heading, message and (if the couple switched it on) the list of guest names to pick from,
+// so nothing else in the app is reachable from here.
 var $=function(id){ return document.getElementById(id); };
 var FIELDS=['names','line1','line2','city','region','postcode','country','email','phone','note'];
-function show(id){ ['state','form','done'].forEach(function(x){ $(x).hidden=(x!==id); }); }
+var GUESTS=[], pending=null;
+function show(id){ ['state','form','review','done'].forEach(function(x){ $(x).hidden=(x!==id); }); window.scrollTo(0,0); }
 function say(h,p){ $('state-h').textContent=h; $('state-p').textContent=p; show('state'); }
 var token=(location.hash||'').slice(1).toUpperCase().replace(/[^A-Z0-9]/g,''), ref=null;
 
@@ -103,23 +130,74 @@ function start(){
     if(!f.open){ say('This form is closed','The couple are no longer collecting addresses here. Get in touch with them directly.'); return; }
     document.title=String(f.title||'Send us your address');
     $('f-title').textContent=String(f.title||''); $('f-message').textContent=String(f.message||'');   // textContent: never treated as markup
+    // Names the couple chose to offer as suggestions (names only). With a list, the name box becomes a picker
+    // and the browser's own autofill is turned off for it, so the two drop-downs do not sit on top of each other.
+    GUESTS=(Array.isArray(f.guests)?f.guests:[]).filter(function(n){ return typeof n==='string'&&n.trim(); }).slice(0,600);
+    if(GUESTS.length){ $('names-l').textContent='Your name'; $('names-hint').hidden=false; $('names').setAttribute('autocomplete','off'); $('names').setAttribute('role','combobox'); }
     show('form');
   }).catch(function(){ say('Could not open the form','Check your connection and reload the page.'); });
 }
+
+/* ---- name suggestions ----
+   Picking a name puts it in the box exactly as the couple wrote it, which is what lets their guest list recognise
+   the reply and attach the address to the right person. A name typed by hand that is not on the list still sends. */
+function fold(t){ t=String(t||'').toLowerCase(); try{ t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){} return t.replace(/\s+/g,' ').trim(); }   // case, accents and spacing ignored
+var sugAt=-1;
+function sugItems(){ return Array.prototype.slice.call($('sug').children); }
+function sugClose(){ $('sug').hidden=true; $('sug').textContent=''; sugAt=-1; $('names').setAttribute('aria-expanded','false'); $('names').removeAttribute('aria-activedescendant'); }
+function sugPick(n){ $('names').value=n; sugClose(); }
+function sugMark(i){ var it=sugItems(); if(!it.length) return; sugAt=(i+it.length)%it.length;
+  it.forEach(function(li,k){ li.setAttribute('aria-selected',k===sugAt?'true':'false'); }); $('names').setAttribute('aria-activedescendant',it[sugAt].id); it[sugAt].scrollIntoView({block:'nearest'}); }
+function sugShow(){
+  var q=fold($('names').value); sugClose(); if(!q||!GUESTS.length) return;
+  // Names that start with what was typed come first, then names where a later word (a surname, a partner) starts with it.
+  var first=[], later=[];
+  GUESTS.forEach(function(n){ var f=fold(n); if(f===q&&n===$('names').value) return; if(f.indexOf(q)===0) first.push(n); else if(f.split(/[ &,\-]+/).some(function(w){ return w.indexOf(q)===0; })) later.push(n); });
+  var list=first.concat(later); if(!list.length) return;
+  list.forEach(function(n,i){ var li=document.createElement('li'); li.id='sug-'+i; li.setAttribute('role','option'); li.setAttribute('aria-selected','false'); li.textContent=n;
+    li.addEventListener('pointerdown',function(e){ e.preventDefault(); });          // keep the keyboard open and the box focused
+    li.addEventListener('click',function(e){ e.preventDefault(); sugPick(n); $('line1').focus(); }); $('sug').appendChild(li); });   // preventDefault on click: the list sits inside the name's label, which would pull focus back to the name box
+  $('sug').hidden=false; $('names').setAttribute('aria-expanded','true');
+}
+$('names').addEventListener('input',sugShow);
+$('names').addEventListener('focus',sugShow);
+$('names').addEventListener('blur',function(){ setTimeout(sugClose,120); });
+$('names').addEventListener('keydown',function(e){
+  if($('sug').hidden) return;
+  if(e.key==='ArrowDown'){ e.preventDefault(); sugMark(sugAt+1); }
+  else if(e.key==='ArrowUp'){ e.preventDefault(); sugMark(sugAt<0?-1:sugAt-1); }
+  else if(e.key==='Enter'&&sugAt>=0){ e.preventDefault(); sugPick(sugItems()[sugAt].textContent); }
+  else if(e.key==='Escape'){ sugClose(); }
+});
+
+/* ---- check, then confirm ----
+   Nothing is sent when the form is submitted. The guest is shown what they typed and sends it with a second,
+   separate button, so a wrong name picked from the list or a slip in the address is caught first. */
+function rvRow(label,text){ if(!text) return; var dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=label; dd.textContent=text; $('rv').appendChild(dt); $('rv').appendChild(dd); }
 $('form').addEventListener('submit',function(e){
-  e.preventDefault();
+  e.preventDefault(); sugClose();
   var d={created:new Date().toISOString()};
   FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); });
   if(!d.names||!d.line1||!d.city||!d.country) return;
-  var btn=$('f-send'); btn.disabled=true; btn.textContent='Sending…'; $('f-err').hidden=true;
+  // Typed by hand but the same as a listed name apart from capitals, accents or spacing: use the listed spelling.
+  var hit=GUESTS.filter(function(n){ return fold(n)===fold(d.names); })[0]; if(hit) d.names=hit.slice(0,120);
+  pending=d; $('rv').textContent=''; $('f-err').hidden=true;
+  rvRow('Name',d.names); rvRow('Address',[d.line1,d.line2,[d.postcode,d.city].filter(Boolean).join(' '),d.region,d.country].filter(Boolean).join('\n'));
+  rvRow('Email',d.email); rvRow('Phone',d.phone); rvRow('Note',d.note);
+  show('review'); $('confirm').focus();
+});
+$('back').onclick=function(){ show('form'); };
+$('confirm').onclick=function(){
+  var d=pending; if(!d) return;
+  var btn=$('confirm'); btn.disabled=true; $('back').disabled=true; btn.textContent='Sending…'; $('f-err').hidden=true;
   ref.collection('submissions').add(d).then(function(){
     $('done-p').textContent='We have your address, '+d.names.split(/[,&]| and /)[0].trim()+'. Your invitation will be on its way.';
-    $('form').reset(); show('done');
+    pending=null; $('form').reset(); show('done');
   }).catch(function(err){
     $('f-err').textContent=(err&&err.code==='permission-denied')?'This form is no longer accepting addresses. Please contact the couple directly.':'That did not send. Check your connection and try again.';
     $('f-err').hidden=false;
-  }).then(function(){ btn.disabled=false; btn.textContent='Send my address'; });
-});
+  }).then(function(){ btn.disabled=false; $('back').disabled=false; btn.textContent='Confirm and send'; });
+};
 $('again').onclick=function(){ show('form'); $('names').focus(); };
 start();
 </script>
