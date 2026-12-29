@@ -9,26 +9,34 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* A single quiet page for wedding guests: one card, one form. Same pinks as the Wedding tab in the app. */
-:root{--bg:#fdeef1;--surface:#fff;--ink:#3d1722;--muted:#7a5560;--line:#f0cfd7;--brand:#b8405e;--bad:#b3261e;
+/* A single page for wedding guests, printed like an invitation: the botanical artwork frames a sheet of
+   paper and the form sits in its blank middle. The artwork is in three pieces (top, bottom, and a strip
+   of plain paper that repeats) so the sheet can be as tall as the form needs on any screen.
+   Light only: the artwork is white paper, so a dark theme would fight it. */
+:root{color-scheme:light;--paper:#f1f1ef;--ink:#141f52;--muted:#56608a;--line:#cdd5ea;--brand:#1f3a9e;--bad:#b3261e;
 --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#1c0f13;--surface:#2a161c;--ink:#f8e6ea;--muted:#c9a3ad;--line:#47262f;--bad:#ff8a80}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);min-height:100vh;display:flex;justify-content:center;padding:24px 16px 40px}
-main{width:100%;max-width:520px;display:flex;flex-direction:column;gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px}
-h1{font:700 30px/1.15 var(--display);margin:0;text-wrap:balance}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--body);min-height:100vh;display:flex;justify-content:center}
+main{width:100%;max-width:620px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;
+  padding:34% 9% 52%;                                   /* percentages of the width, matching the artwork's proportions */
+  background:url(wed-top.jpg) top center/100% auto no-repeat,url(wed-bottom.jpg) bottom center/100% auto no-repeat,url(wed-mid.jpg) top center/100% auto repeat-y}
+@media (min-width:620px){main{padding:210px 56px 320px}}
+/* The form sits on a slightly see-through sheet, so the leaves show faintly at its edges but never behind the text. */
+.card{background:rgba(245,245,243,.93);border:1px solid var(--line);border-radius:14px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 rgba(20,31,82,.05)}
+h1{font:700 30px/1.15 var(--display);margin:0;text-wrap:balance;color:var(--brand)}
 p{margin:0}.muted{color:var(--muted)}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
-input,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
+input,textarea{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%}
 textarea{min-height:80px;resize:vertical}
 :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .two{display:flex;gap:12px;flex-wrap:wrap}.two>*{flex:1 1 150px}
-button{font:inherit;font-weight:600;background:var(--brand);color:#fff;border:0;border-radius:999px;padding:13px 20px;cursor:pointer}
+/* Buttons: cobalt ink with the paper's grain showing through. */
+button{font:inherit;font-weight:600;background:var(--brand) url(paper.jpg) 0 0/256px 128px;background-blend-mode:multiply;color:#fff;border:0;border-radius:999px;padding:13px 20px;cursor:pointer}
 button[disabled]{opacity:.6;cursor:default}
 .err{color:var(--bad);font-weight:600}
 [hidden]{display:none!important}
 </style>
+
 </head>
 <body>
 <main>
