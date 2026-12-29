@@ -396,6 +396,10 @@ nav a:focus-visible{outline-color:#fff;outline-offset:-3px}
 nav .badge{background:#fff;color:#1f3a9e}
 .badge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:var(--accent);color:#fff;font-size:11px;line-height:18px;font-weight:700}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
+/* Guest list filters: small labelled drop-downs, two to a row on a phone and all five in a row on a wide screen. */
+.gfilter{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.gfilter label{font-size:12px;gap:2px}.gfilter select{padding:8px 8px;font-size:14px;width:100%}
+.gshow{padding:0 4px}.linkbtn{background:none;border:0;padding:0;color:var(--brand);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .more{display:flex;flex-direction:column;gap:8px;align-items:flex-start;margin-top:-6px}
 .morerow{display:flex;gap:8px;align-self:stretch}.morerow input{flex:1;min-width:0;width:0}
 .two.halves{flex-wrap:nowrap}.two.halves>label{flex:1 1 0;min-width:0}
@@ -764,8 +768,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='42';   // shown under Household, so two phones can be compared
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,gf:{rsvp:'all',side:'all',from:'all',inv:'all',sort:'name'},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='43';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1751,11 +1755,34 @@ function wGuests(){
     el('span',null,[el('b',{text:String(gc.invited+gc.maybe)}),'Awaiting reply']),el('span',null,[el('b',{text:String(gc.no)}),'Not coming']),el('span',null,[el('b',{text:String(gc.todo)}),'Not invited yet']),
     el('span',null,[el('b',{text:String(S.wguests.filter(function(g){return g.addr;}).length)}),'♡ Addresses in']),el('span',null,[el('b',{text:String(S.wguests.filter(function(g){return g.sent;}).length)}),'♥ Invites sent'])]));
   out.push(head('Guest list',[smallBtn('Add guest',function(){guestForm(null);})]));
-  var filters=[['all','All']].concat(RSVP);
-  out.push(el('div',{class:'chips'},filters.map(function(f){ return el('button',{class:'chipbtn',type:'button','aria-pressed':S.wfilter===f[0]?'true':'false',text:f[1],onclick:function(){ S.wfilter=f[0]; renderWedding(); }}); })));
-  var list=S.wguests.filter(function(g){ return S.wfilter==='all'||(g.rsvp||'todo')===S.wfilter; }).sort(function(a,b){ return String(a.name).localeCompare(String(b.name)); });
+  // Filter and sort. Four filters that combine (a guest must pass all of them) and one sort order; the choices are
+  // kept only while the app is open. Places are grouped ignoring capitals, so "athens" and "Athens" are one choice.
+  var F=S.gf, sideName=function(k){ return k==='AB'?'Both sides':(k===S.me?'Your side':rawName(k)+"'s side"); };
+  var places={}; S.wguests.forEach(function(g){ var v=String(g.from||'').trim(); if(v&&!places[v.toLowerCase()]) places[v.toLowerCase()]=v; });
+  var placeOpts=Object.keys(places).sort().map(function(k){ return [k,places[k]]; });
+  if(F.from!=='all'&&F.from!=='none'&&!places[F.from]) F.from='all';            // the place filtered on no longer exists
+  function pick(label,key,opts){ var sl=el('select',{id:'gfl-'+key},opts.map(function(o){ return el('option',{value:o[0],text:o[1]}); })); sl.value=F[key];
+    sl.addEventListener('change',function(){ F[key]=sl.value; renderWedding(); var again=$('gfl-'+key); if(again) again.focus(); }); return el('label',{for:'gfl-'+key},[label,sl]); }
+  var active=F.rsvp!=='all'||F.side!=='all'||F.from!=='all'||F.inv!=='all';
+  if(S.wguests.length) out.push(el('div',{class:'gfilter'},[
+    pick('RSVP','rsvp',[['all','Any']].concat(RSVP)),
+    pick('Side','side',[['all','Any'],['A',sideName('A')],['B',sideName('B')],['AB','Both sides']]),
+    pick('Where from','from',[['all','Anywhere']].concat(placeOpts,[['none','No place given']])),
+    pick('Invitation','inv',[['all','Any'],['noaddr','No address yet'],['addr','Address in, not sent'],['sent','Sent']]),
+    pick('Sort by','sort',[['name','First name'],['last','Last name'],['from','Where from'],['side','Side'],['rsvp','RSVP'],['inv','Invitation']])]));
+  var rank={rsvp:function(g){ var k=g.rsvp||'todo'; for(var n=0;n<RSVP.length;n++) if(RSVP[n][0]===k) return n; return 0; },
+    side:function(g){ return g.side==='A'?0:g.side==='B'?1:2; }, inv:function(g){ return g.sent?2:g.addr?1:0; }};
+  var txt={name:function(g){ return guestLabel(g); }, last:function(g){ return String(g.last||'')||'\uffff'; }, from:function(g){ return String(g.from||'').trim()||'\uffff'; }};   // blanks sort last
+  var list=S.wguests.filter(function(g){
+    return (F.rsvp==='all'||(g.rsvp||'todo')===F.rsvp)&&(F.side==='all'||(g.side||'AB')===F.side)
+      &&(F.from==='all'||(F.from==='none'?!String(g.from||'').trim():String(g.from||'').trim().toLowerCase()===F.from))
+      &&(F.inv==='all'||(F.inv==='sent'?!!g.sent:F.inv==='addr'?(!!g.addr&&!g.sent):(!g.addr&&!g.sent))); })
+    .sort(function(a,b){ var d=rank[F.sort]?rank[F.sort](a)-rank[F.sort](b):txt[F.sort](a).localeCompare(txt[F.sort](b),undefined,{sensitivity:'base'});
+      return d||guestLabel(a).localeCompare(guestLabel(b),undefined,{sensitivity:'base'}); });   // ties: by name
+  if(active) out.push(el('p',{class:'meta gshow'},['Showing '+list.length+' of '+S.wguests.length+'. ',
+    el('button',{class:'linkbtn',type:'button',text:'Clear filters',onclick:function(){ F.rsvp=F.side=F.from=F.inv='all'; renderWedding(); }})]));
   if(!S.wguests.length) out.push(el('p',{class:'empty',text:'No guests yet. Add each person or couple with where they are travelling from, then update their RSVP as replies arrive.'}));
-  else if(!list.length) out.push(el('p',{class:'empty',text:'Nobody in this group.'}));
+  else if(!list.length) out.push(el('p',{class:'empty',text:'Nobody matches these filters.'}));
   else out.push(el('ul',{class:'list'},list.map(function(g){
     var sel=el('select',{'aria-label':'RSVP for '+g.name},RSVP.map(function(r){ return el('option',{value:r[0],text:r[1]}); })); sel.value=g.rsvp||'todo';
     sel.addEventListener('change',function(){ save(dref('wguests',g.id).update({rsvp:sel.value})); });
