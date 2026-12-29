@@ -110,7 +110,7 @@ textarea{min-height:180px;resize:vertical}
 
   <section class="panel" id="gate-who" hidden>
     <h2>Which one are you?</h2>
-    <p>This phone will remember your answer.</p>
+    <p>This links this device to you. It will remember your answer, and your phone stays linked too.</p>
     <div class="two"><button class="btn" type="button" id="who-a"></button><button class="btn" type="button" id="who-b"></button></div>
   </section>
 
@@ -734,7 +734,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='27';   // shown under Household, so two phones can be compared
+var APP_VERSION='28';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -800,16 +800,25 @@ function gate(){
   var s=$('sync'); s.hidden=!S.hid; s.textContent=S.fresh?'Synced':(S.slow?'Offline copy':'Syncing'); s.className='sync'+(S.fresh?' live':'');
   return ready;
 }
+// Who is using this device? There are only ever two people in a household, A and B. A device never
+// creates a person: it is linked to one of the two. Each person can have several linked devices
+// (phone, laptop, tablet), kept as a list of device sign-ins per person, so linking the laptop does
+// not unlink the phone. The older single-device fields (idA, idB) are still honoured.
+function devicesOf(p){ var st=S.settings||{}, a=Array.isArray(st['ids'+p])?st['ids'+p].slice():[]; if(st['id'+p]&&a.indexOf(st['id'+p])<0) a.push(st['id'+p]); return a; }
 function resolveMe(){
   if(!S.settings){ S.me=null; return; }
-  if(S.uid&&S.settings.idA===S.uid) S.me='A';
-  else if(S.uid&&S.settings.idB===S.uid) S.me='B';
-  else { var m=ls('tab-me'); S.me=(m==='A'||m==='B')?m:null; }
+  if(S.uid&&devicesOf('A').indexOf(S.uid)>=0) S.me='A';
+  else if(S.uid&&devicesOf('B').indexOf(S.uid)>=0) S.me='B';
+  else { var m=ls('tab-me'); S.me=(m==='A'||m==='B')?m:null; }   // this device's own memory of the answer
 }
 function chooseMe(p){
   S.me=p; ls('tab-me',p);
-  // Remember this account against the name, so the next phone or browser needs no asking.
-  if(S.uid&&S.settings&&S.settings['id'+p]!==S.uid){ var u={}; u['id'+p]=S.uid; save(sref().update(u)); }
+  if(S.uid&&S.settings){
+    var mine=devicesOf(p), theirs=devicesOf(other(p)), u={};
+    if(mine.indexOf(S.uid)<0){ mine.push(S.uid); u['ids'+p]=mine.slice(-12); }             // keep the latest dozen devices
+    if(theirs.indexOf(S.uid)>=0){ u['ids'+other(p)]=theirs.filter(function(x){ return x!==S.uid; }); if(S.settings['id'+other(p)]===S.uid) u['id'+other(p)]=null; }   // picked the wrong name earlier
+    if(Object.keys(u).length) save(sref().update(u));
+  }
   render();
 }
 $('who-a').onclick=function(){chooseMe('A');}; $('who-b').onclick=function(){chooseMe('B');};
