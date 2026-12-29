@@ -743,7 +743,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='31';   // shown under Household, so two phones can be compared
+var APP_VERSION='32';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1777,6 +1777,23 @@ async function addPictures(fileList){
   if(failed) toast(failed+(failed===1?' picture':' pictures')+' could not be read. Phone photos in HEIC format need saving as JPG first.');
 }
 $('mood-file').addEventListener('change',function(){ addPictures(this.files); this.value=''; });
+// "Paste picture" button: reads a copied picture straight from the clipboard. This is what makes pasting
+// possible on a phone, where there is no Ctrl+V. The browser asks for permission the first time.
+// `target` is an idea's id when the picture should be attached to that idea, otherwise it goes on the board.
+async function pastePicture(target){
+  if(!navigator.clipboard||!navigator.clipboard.read){ toast('This browser cannot read pictures from the clipboard. On a computer, open the mood board and press Ctrl+V (Cmd+V on a Mac).'); return; }
+  try{
+    var items=await navigator.clipboard.read(), files=[];
+    for(var i=0;i<items.length;i++){
+      var type=items[i].types.filter(function(t){ return /^image\//.test(t); })[0];
+      if(type){ var blob=await items[i].getType(type); files.push(new File([blob],'pasted-picture',{type:type})); }
+    }
+    if(!files.length){ toast('There is no picture on the clipboard. Copy a picture first (press and hold it, then Copy image), then tap Paste picture.'); return; }
+    S.moodTarget=target||null; addPictures(files);
+  }catch(e){
+    toast(e&&e.name==='NotAllowedError'?'Pasting was not allowed. When the browser asks, allow this site to see the clipboard, then try again.':'The clipboard could not be read. Copy the picture again, then try once more.');
+  }
+}
 // Laptop extras: drop picture files onto the board, or paste a copied picture.
 function onBoard(){ return S.tab==='wedding'&&S.wsub==='mood'&&!!S.me; }
 document.addEventListener('dragover',function(e){ if(onBoard()) e.preventDefault(); });
@@ -1836,7 +1853,7 @@ function pinForm(p){
 }
 function wMood(){
   moodSubscribe();
-  var out=[head('Mood board',[smallBtn('Add pictures',function(){ S.moodTarget=null; $('mood-file').click(); })])];
+  var out=[head('Mood board',[smallBtn('Paste picture',function(){ pastePicture(null); },true),smallBtn('Add pictures',function(){ S.moodTarget=null; $('mood-file').click(); })])];
   var cols=(S.wpal&&S.wpal.colours)||[];
   out.push(el('div',{class:'swatches'},cols.map(function(c,i){ var st=voteState(c.vA,c.vB);
     return el('span',{class:'swatchbox'},[el('button',{class:'swatch'+(st==='match'?' match':''),type:'button',style:'background:'+safeHex(c.c),'aria-label':'Edit colour '+(c.n||c.c),onclick:function(){colourForm(i);}}),
@@ -1844,7 +1861,7 @@ function wMood(){
     .concat([el('span',{class:'swatchbox'},[el('button',{class:'swatch add',type:'button','aria-label':'Add a colour',text:'+',onclick:function(){colourForm(-1);}}),cols.length?'':'Add your colours'])])));
   if(S.moodBusy) out.push(el('p',{class:'empty',text:S.moodBusy}));
   if(!S.moodLoaded){ out.push(el('p',{class:'empty',text:'Loading pictures…'})); return out; }
-  if(!S.wmood.length){ out.push(el('p',{class:'empty',text:'No pictures yet. Tap "Add pictures" to choose some from your phone or laptop. On a laptop you can also drag pictures onto this page, or paste one you have copied.'})); return out; }
+  if(!S.wmood.length){ out.push(el('p',{class:'empty',text:'No pictures yet. Tap "Add pictures" to choose some from your phone or laptop, or copy a picture anywhere and tap "Paste picture". On a laptop you can also drag pictures onto this page or press Ctrl+V.'})); return out; }
   var used={}; S.wmood.forEach(function(p){ if(p.tag) used[p.tag]=1; });
   if(S.moodFilter!=='all'&&!used[S.moodFilter]) S.moodFilter='all';
   var chipsRow=[['all','All labels']].concat(MTAGS.filter(function(t){ return t[0]&&used[t[0]]; }));
@@ -1912,7 +1929,7 @@ function wIdeas(){
       (function(){ var pics=picsOf(x); return pics.length?el('div',{class:'thumbs'},pics.slice(0,8).map(function(p){
         return el('button',{class:'thumb',type:'button','aria-label':'Open picture',onclick:function(){pinForm(p);}},el('img',{src:picSrc(p),alt:'',loading:'lazy',referrerpolicy:'no-referrer'})); })):null; })(),
       (x.link&&cleanLink(x.link))?el('a',{class:'pinlink',href:cleanLink(x.link),target:'_blank',rel:'noopener noreferrer',text:linkHost(x.link)+' ↗'}):null,
-      el('div',{class:'noteacts'},[smallBtn('Add picture',function(){ S.moodTarget=x.id; $('mood-file').click(); },true),
+      el('div',{class:'noteacts'},[smallBtn('Add picture',function(){ S.moodTarget=x.id; $('mood-file').click(); },true),smallBtn('Paste picture',function(){ pastePicture(x.id); },true),
         (x.link&&!picsOf(x).length)?smallBtn('Get picture from link',function(){ attachFromLink(x); },true):null]),
       voteRow('wideas',x)]); })));
   var both=S.wideas.filter(function(x){ return voteState(x.vA,x.vB)==='match'; }).length;
