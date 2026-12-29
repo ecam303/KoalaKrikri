@@ -288,6 +288,23 @@ textarea{min-height:180px;resize:vertical}
   <!-- WEDDING -->
   <style>
   #w-subs .chipbtn{padding:7px 12px}
+  /* Mood board: pictures flow down columns, so tall and wide ones sit together without cropping.
+     Two columns on a phone, more as the screen widens (a laptop shows four or five). */
+  .mood{columns:2;column-gap:10px}
+  @media (min-width:700px){.mood{columns:3}}
+  @media (min-width:1000px){.mood{columns:4}}
+  @media (min-width:1300px){.mood{columns:5}}
+  .pin{display:block;width:100%;padding:0;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);break-inside:avoid;text-align:left}
+  .pin img{display:block;width:100%;height:auto}
+  .pincap{display:flex;gap:6px;align-items:center;padding:6px 8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+  .swatches{display:flex;gap:12px 14px;flex-wrap:wrap;align-items:flex-start;background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:14px;padding:12px 14px}
+  .swatchbox{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);max-width:64px;text-align:center;overflow-wrap:anywhere}
+  .swatch{width:46px;height:46px;border-radius:50%;border:3px solid var(--surface);box-shadow:0 0 0 1px var(--line);padding:0}
+  .swatch.add{background:var(--surface);font-size:24px;line-height:1;color:var(--muted)}
+  input[type=color]{width:100%;height:48px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+  .sheet .big-img{display:block;max-width:100%;max-height:52vh;margin:0 auto;border-radius:10px}
+  /* The board uses the full width of a laptop screen; everything else keeps the phone-width column. */
+  body[data-wide="1"] main .wrap{max-width:1500px}
   .wgroup{font:700 13px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:color-mix(in srgb,var(--surface) 84%,transparent);border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;gap:10px}
   .guest{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:8px 10px 8px 14px}
   .guest .gmain{background:none;border:0;padding:4px 0;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -531,6 +548,7 @@ body>.toast{position:fixed;left:16px;right:16px;bottom:76px;margin:0 auto;max-wi
   </form>
 
   <form class="sheet" id="sheet-gen" hidden></form>
+  <input type="file" id="mood-file" accept="image/*" multiple hidden>
 
   <form class="sheet" id="sheet-settings" hidden>
     <h2>Household</h2>
@@ -693,8 +711,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='24';   // shown under Household, so two phones can be compared
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodBusy:'',moodGrid:null,moodSig:'',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='25';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -755,6 +773,7 @@ function gate(){
   document.body.dataset.bg=ready?S.tab:'';
   $('nav').hidden=!ready; $('open-settings').hidden=!ready;
   TABS.forEach(function(t){ $('tab-'+t).hidden=!(ready&&S.tab===t); });
+  if(!ready||S.tab!=='wedding') document.body.dataset.wide='';
   document.querySelectorAll('nav a').forEach(function(a){ if(a.dataset.tab===S.tab){ if(a.getAttribute('aria-current')!=='page'){ a.setAttribute('aria-current','page'); try{ a.scrollIntoView({inline:'nearest',block:'nearest'}); }catch(e){} } } else a.removeAttribute('aria-current'); });
   var s=$('sync'); s.hidden=!S.hid; s.textContent=S.fresh?'Synced':(S.slow?'Offline copy':'Syncing'); s.className='sync'+(S.fresh?' live':'');
   return ready;
@@ -1357,11 +1376,12 @@ $('sheet-cycle').addEventListener('submit',function(e){ e.preventDefault(); save
 var GEN=null;
 function openForm(spec){
   GEN=spec; var kids=[el('h2',{text:spec.title})];
+  if(spec.image) kids.push(el('img',{class:'big-img',src:spec.image,alt:''}));
   if(spec.note) kids.push(el('p',{style:'margin:0;color:var(--muted)',text:spec.note}));
   spec.fields.forEach(function(fd){ var id='gf-'+fd.id, inp;
     if(fd.type==='select') inp=el('select',{id:id},fd.options.map(function(o){ return el('option',{value:o[0],text:o[1]}); }));
     else if(fd.type==='textarea') inp=el('textarea',{id:id,maxlength:4000});
-    else inp=el('input',{id:id,type:fd.type==='date'?'date':'text',inputmode:fd.type==='money'?'decimal':(fd.type==='number'?'numeric':null),
+    else inp=el('input',{id:id,type:fd.type==='date'?'date':(fd.type==='color'?'color':'text'),inputmode:fd.type==='money'?'decimal':(fd.type==='number'?'numeric':null),
       placeholder:fd.placeholder,maxlength:fd.max||80,autocomplete:'off',required:!!fd.required});
     inp.value=fd.value==null?'':String(fd.value);
     kids.push(el('label',{for:id},[fd.label,inp])); });
@@ -1379,7 +1399,7 @@ $('sheet-gen').addEventListener('submit',function(e){
 });
 
 /* ---------- wedding ---------- */
-var WSUBS=[['checklist','Checklist'],['budget','Budget'],['guests','Guests'],['vendors','Vendors'],['ideas','Ideas']];
+var WSUBS=[['checklist','Checklist'],['budget','Budget'],['guests','Guests'],['vendors','Vendors'],['ideas','Ideas'],['mood','Mood board']];
 // Checklist stages, with how many months before the day each one falls (used to show a "by" date).
 var WHEN=[['12m','12 months or more before',12],['9m','About 9 months before',9],['6m','About 6 months before',6],['3m','About 3 months before',3],
   ['1m','The final month',1],['1w','The final week',0],['any','Any time',null],['after','After the wedding',null]];
@@ -1411,7 +1431,8 @@ function renderWedding(){
   var sub=wsub(), subs=$('w-subs');
   subs.replaceChildren.apply(subs,WSUBS.map(function(x){ return el('button',{class:'chipbtn',type:'button','aria-pressed':x[0]===sub?'true':'false',text:x[1],
     onclick:function(){ S.wsub=x[0]; ls('tab-wsub',x[0]); renderWedding(); }}); }));
-  var body=$('w-body'), kids=({checklist:wChecklist,budget:wBudget,guests:wGuests,vendors:wVendors,ideas:wIdeas})[sub]();
+  document.body.dataset.wide=(sub==='mood')?'1':'';
+  var body=$('w-body'), kids=({checklist:wChecklist,budget:wBudget,guests:wGuests,vendors:wVendors,ideas:wIdeas,mood:wMood})[sub]();
   body.replaceChildren.apply(body,kids.filter(Boolean));
 }
 $('w-set').onclick=function(){ var c=S.wconf||{};
@@ -1544,6 +1565,97 @@ function wVendors(){
       el('span',null,[el('span',{class:'title',text:x.name}),el('span',{class:'meta'},[el('span',{class:'chip'+(x.status==='booked'?' warn':''),text:st}),x.what||'']),
         x.contact?el('span',{class:'meta',text:x.contact}):null, x.note?el('span',{class:'meta',text:x.note.length>90?x.note.slice(0,90)+'…':x.note}):null]),
       el('span',{class:'amt num',text:x.quote>0?money(x.quote):''})])); })));
+  return out;
+}
+
+/* mood board */
+// Pictures are stored inside the household database (not the public repository), one small JPEG per
+// document. Firestore caps a document at 1 MB, so each picture is shrunk in the browser before saving:
+// longest side 1000px to begin with, then smaller and more compressed until it is safely under the cap.
+// The board's data is only fetched the first time the board is opened, so it never slows the other tabs.
+var MTAGS=[['','No label'],['Venue','Venue'],['Flowers','Flowers'],['Outfits','Outfits'],['Table','Table'],['Cake','Cake'],['Food','Food and drink'],['Colours','Colours'],['Other','Other']];
+function moodSubscribe(){
+  if(S.moodSub||!S.root) return; S.moodSub=true;
+  S.unsubs.push(col('wmood').onSnapshot({includeMetadataChanges:true},function(q){
+    S.wmood=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); S.moodLoaded=true; if(S.tab==='wedding') renderWedding(); },function(){ S.moodSub=false; }));
+  S.unsubs.push(dref('wedding','palette').onSnapshot({includeMetadataChanges:true},function(d){ S.wpal=d.exists?d.data():{colours:[]}; if(S.tab==='wedding') renderWedding(); },function(){}));
+}
+function shrinkImage(file){
+  return new Promise(function(resolve,reject){
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){ try{
+      var max=1000, q=0.74, out=null;
+      for(var pass=0;pass<6;pass++){
+        var sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)), w=Math.max(1,Math.round(img.naturalWidth*sc)), h=Math.max(1,Math.round(img.naturalHeight*sc));
+        var c=document.createElement('canvas'); c.width=w; c.height=h; var x=c.getContext('2d');
+        x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);          // white behind see-through PNGs
+        out={data:c.toDataURL('image/jpeg',q),w:w,h:h};
+        if(out.data.length<600000) break;                                            // about 450 KB of picture: well inside the 1 MB cap
+        max=Math.round(max*0.8); q-=0.06;
+      }
+      URL.revokeObjectURL(url); resolve(out);
+    }catch(e){ URL.revokeObjectURL(url); reject(e); } };
+    img.onerror=function(){ URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+    img.src=url;
+  });
+}
+async function addPictures(fileList){
+  var files=[].slice.call(fileList||[]).filter(function(f){ return /^image\//.test(f.type); });
+  if(!files.length){ toast('Those were not pictures. Choose image files such as JPG or PNG.'); return; }
+  var failed=0, tag=S.moodFilter!=='all'?S.moodFilter:'';
+  for(var i=0;i<files.length;i++){
+    S.moodBusy='Adding picture '+(i+1)+' of '+files.length+'…'; renderWedding();
+    try{ var p=await shrinkImage(files[i]);
+      await save(col('wmood').add({data:p.data,w:p.w,h:p.h,tag:tag,note:'',by:S.me,created:new Date().toISOString()}));
+    }catch(e){ failed++; }
+  }
+  S.moodBusy=''; renderWedding();
+  if(failed) toast(failed+(failed===1?' picture':' pictures')+' could not be read. Phone photos in HEIC format need saving as JPG first.');
+}
+$('mood-file').addEventListener('change',function(){ addPictures(this.files); this.value=''; });
+// Laptop extras: drop picture files onto the board, or paste a copied picture.
+function onBoard(){ return S.tab==='wedding'&&S.wsub==='mood'&&!!S.me; }
+document.addEventListener('dragover',function(e){ if(onBoard()) e.preventDefault(); });
+document.addEventListener('drop',function(e){ if(!onBoard()) return; e.preventDefault(); if(e.dataTransfer&&e.dataTransfer.files.length) addPictures(e.dataTransfer.files); });
+document.addEventListener('paste',function(e){ if(!onBoard()||!$('backdrop').hidden) return;
+  var fs=[].slice.call((e.clipboardData&&e.clipboardData.files)||[]); if(fs.length){ e.preventDefault(); addPictures(fs); } });
+function safeHex(c){ return /^#[0-9a-f]{6}$/i.test(String(c))?c:'#cccccc'; }   // stored values are never trusted as raw CSS
+function colourForm(i){
+  var cols=((S.wpal&&S.wpal.colours)||[]).slice(), cur=i>=0?cols[i]:null;
+  openForm({title:cur?'Edit colour':'Add a colour',fields:[{id:'c',label:'Colour',type:'color',value:cur?safeHex(cur.c):'#e0728c'},{id:'n',label:'Name (optional)',type:'text',value:cur?cur.n:'',max:24,placeholder:'Dusty rose'}],
+    onSave:function(v){ var item={c:safeHex(v.c),n:v.n}; if(cur) cols[i]=item; else cols.push(item); save(dref('wedding','palette').set({colours:cols.slice(0,24)})); },
+    onDelete:cur?function(){ cols.splice(i,1); save(dref('wedding','palette').set({colours:cols})); }:null,deleteText:'Remove colour'});
+}
+function pinForm(p){
+  openForm({title:'Picture',image:p.data,fields:[{id:'tag',label:'Label',type:'select',options:MTAGS,value:p.tag||''},{id:'note',label:'Caption (optional)',type:'text',value:p.note,max:120}],
+    onSave:function(v){ save(dref('wmood',p.id).update(v)); },onDelete:function(){ save(dref('wmood',p.id).delete()); },deleteText:'Remove picture'});
+}
+function wMood(){
+  moodSubscribe();
+  var out=[head('Mood board',[smallBtn('Add pictures',function(){ $('mood-file').click(); })])];
+  var cols=(S.wpal&&S.wpal.colours)||[];
+  out.push(el('div',{class:'swatches'},cols.map(function(c,i){
+    return el('span',{class:'swatchbox'},[el('button',{class:'swatch',type:'button',style:'background:'+safeHex(c.c),'aria-label':'Edit colour '+(c.n||c.c),onclick:function(){colourForm(i);}}),c.n||'']); })
+    .concat([el('span',{class:'swatchbox'},[el('button',{class:'swatch add',type:'button','aria-label':'Add a colour',text:'+',onclick:function(){colourForm(-1);}}),cols.length?'':'Add your colours'])])));
+  if(S.moodBusy) out.push(el('p',{class:'empty',text:S.moodBusy}));
+  if(!S.moodLoaded){ out.push(el('p',{class:'empty',text:'Loading pictures…'})); return out; }
+  if(!S.wmood.length){ out.push(el('p',{class:'empty',text:'No pictures yet. Tap "Add pictures" to choose some from your phone or laptop. On a laptop you can also drag pictures onto this page, or paste one you have copied.'})); return out; }
+  var used={}; S.wmood.forEach(function(p){ if(p.tag) used[p.tag]=1; });
+  if(S.moodFilter!=='all'&&!used[S.moodFilter]) S.moodFilter='all';
+  var chipsRow=[['all','All']].concat(MTAGS.filter(function(t){ return t[0]&&used[t[0]]; }));
+  if(chipsRow.length>1) out.push(el('div',{class:'chips'},chipsRow.map(function(f){ return el('button',{class:'chipbtn',type:'button','aria-pressed':S.moodFilter===f[0]?'true':'false',text:f[1],onclick:function(){ S.moodFilter=f[0]; renderWedding(); }}); })));
+  var list=S.wmood.filter(function(p){ return typeof p.data==='string'&&p.data.indexOf('data:image/')===0&&(S.moodFilter==='all'||p.tag===S.moodFilter); })
+    .sort(function(a,b){ return String(b.created).localeCompare(String(a.created)); });
+  // The grid is rebuilt only when its contents really change. Other updates (a bill ticking over on the
+  // other phone, say) reuse the same picture elements, so images never flash or reload.
+  var sig=S.moodFilter+'|'+list.map(function(p){ return p.id+':'+(p.tag||'')+':'+(p.note||''); }).join(',');
+  if(sig!==S.moodSig||!S.moodGrid){ S.moodSig=sig;
+    S.moodGrid=el('div',{class:'mood'},list.map(function(p){
+      return el('button',{class:'pin',type:'button','aria-label':'Open picture'+(p.note?': '+p.note:''),onclick:function(){pinForm(p);}},[
+        el('img',{src:p.data,alt:p.note||p.tag||'Mood board picture',width:p.w||null,height:p.h||null,loading:'lazy'}),
+        el('span',{class:'pincap'},[el('i',{class:'dot '+(p.by==='B'?'b':'a')}),[p.tag,p.note].filter(Boolean).join(' · ')||('Added by '+nm(p.by==='B'?'B':'A').toLowerCase())])]); })); }
+  out.push(S.moodGrid);
+  out.push(el('p',{class:'meta',style:'padding:0 4px',text:S.wmood.length+(S.wmood.length===1?' picture':' pictures')+'. Pictures are saved at screen size, so keep your originals.'}));
   return out;
 }
 
@@ -1729,7 +1841,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null; S.wconf={}; S.wtasks=[]; S.wcats=[]; S.wcosts=[]; S.wguests=[]; S.wvendors=[]; S.wideas=[];
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null; S.wconf={}; S.wtasks=[]; S.wcats=[]; S.wcosts=[]; S.wguests=[]; S.wvendors=[]; S.wideas=[]; S.wmood=[]; S.wpal=null; S.moodSub=false; S.moodLoaded=false; S.moodGrid=null; S.moodSig='';
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
