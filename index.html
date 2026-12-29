@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light"><!-- data-theme="light": no night mode. The app looks the same whatever the phone is set to. Remove the attribute to follow the phone again. -->
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,7 @@
 <style>
 /* Plan: one-screen phone app in a soft pastel palette. Periwinkle balance card and buttons, lilac accents,
    one colour per person everywhere (A dijon yellow, B raspberry cream), icicle page tint. Bottom tabs, bottom sheets for forms. */
-:root{--bg:#e3fbff;--surface:#fff;--ink:#1d2b4f;--muted:#566487;--line:#cfdcee;--slab:#4470bd;--slab-ink:#fff;--brand:#4470bd;--periwinkle:#5281ce;--accent:#998ceb;--pa:#e9d787;--pb:#ff9a9f;--pist:#bae8ac;--bad:#b3261e;--warn:#8a5a00;--ok:#4f9d58;
+:root{color-scheme:light;--bg:#e3fbff;--surface:#fff;--ink:#1d2b4f;--muted:#566487;--line:#cfdcee;--slab:#4470bd;--slab-ink:#fff;--brand:#4470bd;--periwinkle:#5281ce;--accent:#998ceb;--pa:#e9d787;--pb:#ff9a9f;--pist:#bae8ac;--bad:#b3261e;--warn:#8a5a00;--ok:#4f9d58;
 --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1626;--surface:#18223a;--ink:#e8eefc;--muted:#9aa7c7;--line:#2a3655;--slab:#35548f;--slab-ink:#fff;--brand:#4470bd;--periwinkle:#5281ce;--accent:#998ceb;--pa:#e9d787;--pb:#ff9a9f;--pist:#bae8ac;--bad:#ff8a80;--warn:#f0c26a;--ok:#8fd69a}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0f1626;--surface:#18223a;--ink:#e8eefc;--muted:#9aa7c7;--line:#2a3655;--slab:#35548f;--slab-ink:#fff;--brand:#4470bd;--periwinkle:#5281ce;--accent:#998ceb;--pa:#e9d787;--pb:#ff9a9f;--pist:#bae8ac;--bad:#ff8a80;--warn:#f0c26a;--ok:#8fd69a}
@@ -764,7 +764,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='38';   // shown under Household, so two phones can be compared
+var APP_VERSION='40';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1592,10 +1592,12 @@ function wBudget(){
 /* guests */
 // One row of the guest list is one invitation: a main name, any further named guests (a couple, a family),
 // and a count of extras who have no name yet. Shown together as "Sam & Jo" or "Sam, Jo & Alex".
-function guestLabel(g){ var a=[String(g.name||'')].concat(Array.isArray(g.others)?g.others:[]).filter(Boolean); return a.length>1?a.slice(0,-1).join(', ')+' & '+a[a.length-1]:(a[0]||''); }
+// The main guest has a first name and (optionally) a last name, kept apart so a last name learnt later, from the
+// address form, can be added without retyping the first.
+function guestLabel(g){ var a=[[String(g.name||'').trim(),String(g.last||'').trim()].filter(Boolean).join(' ')].concat(Array.isArray(g.others)?g.others:[]).filter(Boolean); return a.length>1?a.slice(0,-1).join(', ')+' & '+a[a.length-1]:(a[0]||''); }
 function guestForm(g){
   var waiting=S.wguests.filter(function(o){ return !o.subId&&!o.addr&&(!g||o.id!==g.id); }).sort(function(a,b){ return guestLabel(a).localeCompare(guestLabel(b)); });
-  openForm({title:g?'Edit guest':'Add guest',fields:[{id:'name',label:'Name',type:'text',value:g?g.name:'',required:true,max:60},
+  openForm({title:g?'Edit guest':'Add guest',fields:[{id:'name',label:'First name',type:'text',value:g?g.name:'',required:true,max:60},{id:'last',label:'Last name (optional)',type:'text',value:g?(g.last||''):'',max:40},
       {id:'others',label:'Guest',type:'more',addText:'Add another guest on this invitation',value:g&&g.others||[],max:60,limit:8,placeholder:'Second guest\'s name'},
       {id:'from',label:'Where from',type:'text',value:g?g.from:'',max:40,placeholder:'Athens'},
       {id:'side',label:'Whose side',type:'select',options:WHO3(),value:g?g.side:'AB'},
@@ -1610,7 +1612,8 @@ function guestForm(g){
         options:[['','No, this is a separate guest']].concat(waiting.map(function(o){ return [o.id,'Yes: '+guestLabel(o)]; }))}]:[]),
     onSave:function(v){ v.sent=v.sent==='1'; var to=v.same; delete v.same;
       if(g&&to){ var t=S.wguests.filter(function(o){ return o.id===to; })[0]; if(t){
-        var u={addr:v.addr,subId:g.subId,sent:v.sent||!!t.sent}; ['email','phone','from','diet','note'].forEach(function(k){ if(v[k]&&!t[k]) u[k]=v[k]; });
+        var u={addr:v.addr,subId:g.subId,sent:v.sent||!!t.sent}, ln=v.last||lastFrom(t,v.name); if(ln&&!t.last) u.last=ln;   // the last name comes across too
+        ['email','phone','from','diet','note'].forEach(function(k){ if(v[k]&&!t[k]) u[k]=v[k]; });
         save(dref('wguests',t.id).update(u)); save(dref('wguests',g.id).delete()); return; } }
       if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
     // Removing a guest who came in through the address form removes their reply too, or it would re-add them.
@@ -1683,6 +1686,13 @@ function gformEdit(){
 //   - otherwise a new guest is created under an id built from the reply's id, so two of your devices
 //     importing the same reply at once write the same guest instead of making two.
 // It waits until the guest list has arrived from the server, so it never mistakes "not loaded yet" for "not there".
+// If a reply's name is the guest's name with more after it ("Rosie" on the list, "Rosie C" in the reply), the extra
+// part is the last name the list was missing. Only for a single-name invitation that has no last name yet.
+function lastFrom(g,replyName){
+  if(g.last||(Array.isArray(g.others)&&g.others.length)) return '';
+  var a=String(g.name||'').trim().replace(/\s+/g,' '), b=String(replyName||'').trim().replace(/\s+/g,' ');
+  return a&&b.toLowerCase().indexOf(a.toLowerCase()+' ')===0?b.slice(a.length+1).slice(0,40):'';
+}
 function importReplies(){
   if(!S.wguestsLoaded||!S.gsubs.length||!S.root) return;
   function norm(t){ return String(t||'').trim().toLowerCase().replace(/\s+/g,' '); }
@@ -1698,7 +1708,7 @@ function importReplies(){
       var starts=function(a,b){ return a.length>0&&a.length<=b.length&&a.every(function(w,i){ return w===b[i]; }); };
       var near=S.wguests.filter(function(g){ if(g.subId||g.addr) return false; var gw=words(guestLabel(g)), g1=words(g.name); return starts(gw,rw)||starts(rw,gw)||starts(g1,rw); });
       if(near.length===1) same=near[0]; }
-    if(same){ var u={addr:lines,subId:x.id}; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
+    if(same){ var u={addr:lines,subId:x.id}, ln=lastFrom(same,x.names); if(ln) u.last=ln; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
     else save(dref('wguests','sub_'+x.id).set({name:x.names||'Guest',from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
       sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()}));
   });

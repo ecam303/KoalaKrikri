@@ -68,9 +68,10 @@ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
     <h1 id="f-title"></h1>
     <p id="f-message" style="white-space:pre-line"></p>
     <label for="names"><span id="names-l">Your name, and anyone else at this address who is invited</span>
-      <span class="combo"><input id="names" maxlength="120" required autocomplete="name" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
+      <span class="combo"><input id="names" maxlength="78" required autocomplete="name" aria-autocomplete="list" aria-controls="sug" aria-expanded="false">
         <ul id="sug" role="listbox" aria-label="Names on the guest list" hidden></ul></span>
-      <span class="hint" id="names-hint" hidden>Start typing, then pick your name from the list. If it is not there, type it in full.</span></label>
+      <span class="hint" id="names-hint" hidden>Start typing, then pick your name from the list. If it is not there, type it in.</span></label>
+    <label for="last">Last name<input id="last" maxlength="40" required autocomplete="family-name"></label>
     <label for="line1">Address line 1<input id="line1" maxlength="160" required autocomplete="address-line1"></label>
     <label for="line2">Address line 2 (optional)<input id="line2" maxlength="160" autocomplete="address-line2"></label>
     <div class="two">
@@ -163,7 +164,7 @@ function sugShow(){
   var list=first.concat(later); if(!list.length) return;
   list.forEach(function(n,i){ var li=document.createElement('li'); li.id='sug-'+i; li.setAttribute('role','option'); li.setAttribute('aria-selected','false'); li.textContent=n;
     li.addEventListener('pointerdown',function(e){ e.preventDefault(); });          // keep the keyboard open and the box focused
-    li.addEventListener('click',function(e){ e.preventDefault(); sugPick(n); $('line1').focus(); }); $('sug').appendChild(li); });   // preventDefault on click: the list sits inside the name's label, which would pull focus back to the name box
+    li.addEventListener('click',function(e){ e.preventDefault(); sugPick(n); $('last').focus(); }); $('sug').appendChild(li); });   // preventDefault on click: the list sits inside the name's label, which would pull focus back to the name box
   $('sug').hidden=false; $('names').setAttribute('aria-expanded','true');
 }
 $('names').addEventListener('input',sugShow);
@@ -180,11 +181,16 @@ $('names').addEventListener('keydown',function(e){
 /* ---- check, then confirm ----
    Nothing is sent when the form is submitted. The guest is shown what they typed and sends it with a second,
    separate button, so a wrong name picked from the list or a slip in the address is caught first. */
+// The name sent is "name + last name" in one line. If the name picked from the list already ends with that last
+// name ("Ross & Emily Geller" + "Geller"), it is not added a second time.
+function fullName(n,l){ n=String(n||'').trim().replace(/\s+/g,' '); l=String(l||'').trim().replace(/\s+/g,' '); if(!l||!n) return n;
+  var fn=fold(n), fl=fold(l); return (fn===fl||fn.slice(-fl.length-1)===' '+fl)?n:n+' '+l; }
 function rvRow(label,text){ if(!text) return; var dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=label; dd.textContent=text; $('rv').appendChild(dt); $('rv').appendChild(dd); }
 $('form').addEventListener('submit',function(e){
   e.preventDefault(); sugClose();
   var d={created:new Date().toISOString()};
   FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); });
+  d.names=fullName(d.names,$('last').value);
   if(!d.names||!d.line1||!d.city||!d.country) return;
   // Typed by hand but the same as a listed name apart from capitals, accents or spacing: use the listed spelling.
   var hit=GUESTS.filter(function(n){ return fold(n)===fold(d.names); })[0]; if(hit) d.names=hit.slice(0,120);
