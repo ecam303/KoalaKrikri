@@ -1,16 +1,52 @@
-// Complete rules file for a Firebase project used ONLY by Household tab.
-// If the project already has rules for something else, do not replace them with this file:
-// add the block from firestore-rules-block.txt inside the existing "match /databases/..." section instead.
+// Complete Firestore rules for a Firebase project used only by Folia.
+// If the project also has rules for something else, keep those and add the two blocks below
+// inside the existing "match /databases/{database}/documents { ... }" section.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ---- Household tab: start ----
+    // ---- Folia household data: start ----
     // Each household's data sits under households/<access code>/<list>/<item>.
-    // Any signed-in phone may read and write inside a household whose code it knows.
+    // Any signed-in device may read and write inside a household whose code it knows.
     // Nothing matches the households list itself, so codes cannot be listed or searched.
     match /households/{code}/{list}/{item} {
       allow read, write: if request.auth != null && code.size() == 20;
     }
-    // ---- Household tab: end ----
+    // ---- Folia household data: end ----
+
+    // ---- Folia guest address form: start ----
+    // guestforms/<form token> holds the form's heading and message, an open/closed switch, and "readers":
+    // the device sign-ins belonging to the household. Guests who have the link can read that one page
+    // of wording and nothing else.
+    match /guestforms/{token} {
+      allow get: if request.auth != null;
+      // Whoever creates a form must put their own device on its readers list.
+      allow create: if request.auth != null && token.size() == 20
+        && request.auth.uid in request.resource.data.readers;
+      // Only a device already on the list may change the form (wording, open/closed, adding your other devices).
+      allow update, delete: if request.auth != null && request.auth.uid in resource.data.readers;
+
+      // Replies. Anyone with the link may ADD one while the form is open, in exactly this shape and
+      // within these lengths. Nobody but the household's devices can read, list or delete them, and
+      // nobody at all can change one after it is sent.
+      match /submissions/{id} {
+        allow create: if request.auth != null
+          && get(/databases/$(database)/documents/guestforms/$(token)).data.open == true
+          && request.resource.data.keys().hasOnly(['names','line1','line2','city','region','postcode','country','email','phone','note','created'])
+          && request.resource.data.names is string && request.resource.data.names.size() > 0 && request.resource.data.names.size() <= 120
+          && request.resource.data.line1 is string && request.resource.data.line1.size() > 0 && request.resource.data.line1.size() <= 160
+          && request.resource.data.line2 is string && request.resource.data.line2.size() <= 160
+          && request.resource.data.city is string && request.resource.data.city.size() <= 80
+          && request.resource.data.region is string && request.resource.data.region.size() <= 80
+          && request.resource.data.postcode is string && request.resource.data.postcode.size() <= 20
+          && request.resource.data.country is string && request.resource.data.country.size() <= 60
+          && request.resource.data.email is string && request.resource.data.email.size() <= 120
+          && request.resource.data.phone is string && request.resource.data.phone.size() <= 40
+          && request.resource.data.note is string && request.resource.data.note.size() <= 300
+          && request.resource.data.created is string && request.resource.data.created.size() <= 40;
+        allow read, delete: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/guestforms/$(token)).data.readers;
+      }
+    }
+    // ---- Folia guest address form: end ----
   }
 }

@@ -327,6 +327,9 @@ textarea{min-height:180px;resize:vertical}
   .guest .gmain{background:none;border:0;padding:4px 0;text-align:left;display:flex;flex-direction:column;gap:2px;min-width:0}
   .guest .from{font-size:13px;color:var(--muted);max-width:110px;overflow-wrap:anywhere;text-align:right}
   .guest select{width:auto;padding:6px 8px;font-size:14px}
+  .sub{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+  .sub .addr{white-space:pre-line;font-size:14px}
+  .linkbox{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;overflow-wrap:anywhere;user-select:all}
   .tally{display:flex;gap:8px;flex-wrap:wrap}
   .tally span{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--muted);display:flex;flex-direction:column}
   .tally b{font:700 20px/1.1 var(--display);color:var(--ink)}
@@ -733,8 +736,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='28';   // shown under Household, so two phones can be compared
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='29';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -810,6 +813,10 @@ function resolveMe(){
   if(S.uid&&devicesOf('A').indexOf(S.uid)>=0) S.me='A';
   else if(S.uid&&devicesOf('B').indexOf(S.uid)>=0) S.me='B';
   else { var m=ls('tab-me'); S.me=(m==='A'||m==='B')?m:null; }   // this device's own memory of the answer
+}
+function ensureDevice(){   // a device that knows who it is but is not yet on that person's list adds itself, once
+  if(!S.me||!S.uid||S.devReg||devicesOf(S.me).indexOf(S.uid)>=0) return;
+  S.devReg=true; var u={}; u['ids'+S.me]=devicesOf(S.me).concat(S.uid).slice(-12); save(sref().update(u));
 }
 function chooseMe(p){
   S.me=p; ls('tab-me',p);
@@ -1552,9 +1559,93 @@ function guestForm(g){
       {id:'side',label:'Whose side',type:'select',options:WHO3(),value:g?g.side:'AB'},
       {id:'rsvp',label:'RSVP',type:'select',options:RSVP,value:g?g.rsvp:'todo'},
       {id:'plus',label:'Extra people coming with them',type:'number',value:g?(g.plus||0):0},
-      {id:'diet',label:'Dietary needs (optional)',type:'text',value:g?g.diet:'',max:80},{id:'note',label:'Note (optional)',type:'text',value:g?g.note:'',max:200}],
+      {id:'diet',label:'Dietary needs (optional)',type:'text',value:g?g.diet:'',max:80},{id:'note',label:'Note (optional)',type:'text',value:g?g.note:'',max:200},
+      {id:'addr',label:'Postal address (optional)',type:'textarea',value:g?g.addr:''},{id:'email',label:'Email (optional)',type:'text',value:g?g.email:'',max:120}],
     onSave:function(v){ if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
     onDelete:g?function(){ save(dref('wguests',g.id).delete()); }:null,deleteText:'Remove guest'});
+}
+/* address form for guests */
+// Guests get a link to a separate page (address.html) that can do exactly one thing: add an address.
+// Their replies do not go into the household's own data, which needs the access code. They go to
+//   guestforms/<form token>/submissions/<id>
+// where the database rules let anyone with the link ADD a reply but only this household's devices READ
+// them. "This household's devices" is the list of device sign-ins kept on the form (readers), which each
+// of your devices tops up from the lists kept per person in the household settings.
+function gformRef(t){ return firebase.firestore().collection('guestforms').doc(t||S.gformToken); }
+function allDevices(){ var a=devicesOf('A').concat(devicesOf('B')); if(S.uid&&a.indexOf(S.uid)<0) a.push(S.uid); return a.filter(function(x,i){ return x&&a.indexOf(x)===i; }); }
+function gformLink(){ return location.origin+location.pathname.replace(/[^/]*$/,'')+'address.html#'+S.gformToken; }
+function gformListenReplies(){
+  S.gDenied=false;
+  S.gUnsubs.push(gformRef().collection('submissions').onSnapshot({includeMetadataChanges:false},function(q){
+    S.gsubs=q.docs.map(function(d){ return Object.assign({id:d.id},d.data()); }); if(S.tab==='wedding') renderWedding(); },
+    function(){ S.gListening=false; S.gDenied=true; if(S.tab==='wedding') renderWedding(); }));   // refused: this device is not cleared yet
+}
+function gformSubscribe(){
+  if(S.gformSub||!S.root) return; S.gformSub=true;
+  S.unsubs.push(dref('meta','guestform').onSnapshot({includeMetadataChanges:false},function(d){
+    var t=d.exists?d.data().token:null; if(t===S.gformToken){ return; }
+    S.gUnsubs.forEach(function(u){ try{u();}catch(e){} }); S.gUnsubs=[]; S.gformToken=t; S.gform=null; S.gsubs=[]; S.gListening=false; S.gDenied=false;
+    if(t){
+      S.gUnsubs.push(gformRef().onSnapshot({includeMetadataChanges:false},function(f){
+        S.gform=f.exists?f.data():null;
+        if(S.gform){ var r=S.gform.readers||[], mine=r.indexOf(S.uid)>=0;
+          // Top up the readers list with every device linked to either of you (only a cleared device may do this).
+          if(mine){ var want=allDevices().filter(function(x){ return r.indexOf(x)<0; }); if(want.length) save(gformRef().update({readers:r.concat(want).slice(-40)})); }
+          // Listen for replies as soon as this device is on the list (straight away for the device that made
+          // the form; for a newer device, the moment another of your devices has added it).
+          if(mine&&!S.gListening){ S.gListening=true; gformListenReplies(); }
+          if(!mine) S.gDenied=true; }
+        if(S.tab==='wedding') renderWedding();
+      },function(){}));
+    }
+    if(S.tab==='wedding') renderWedding();
+  },function(){ S.gformSub=false; }));
+}
+function gformEdit(){
+  var f=S.gform, names=rawName('A')+' & '+rawName('B');
+  openForm({title:f?'Address form wording':'Create address form',note:'Guests see this at the top of the page. They can only send their address; they cannot see anything in Folia.',
+    fields:[{id:'title',label:'Heading',type:'text',value:f?f.title:names,required:true,max:60},
+      {id:'message',label:'Message',type:'textarea',value:f?f.message:'We are getting married! Please send us your postal address so we can post your invitation.'}],
+    saveText:f?'Save':'Create form',
+    onSave:function(v){
+      if(f){ save(gformRef().update({title:v.title,message:v.message.slice(0,600)})); return; }
+      // The form is created first, and only recorded against the household once that worked, so a refusal
+      // (the new database rules not published yet) leaves nothing half-made.
+      var t=newCode();
+      gformRef(t).set({title:v.title,message:v.message.slice(0,600),open:true,readers:allDevices(),created:new Date().toISOString()})
+        .then(function(){ return dref('meta','guestform').set({token:t}); })
+        .catch(function(e){ toast(e&&e.code==='permission-denied'?'Not created. The database rules need updating first: publish the new rules in the Firebase console, then try again.':'Not created. Check your connection, then try again.'); });
+    }});
+}
+function addrText(x){ return [x.names,x.line1,x.line2,[x.postcode,x.city].filter(Boolean).join(' '),x.region,x.country].filter(Boolean).join('\n'); }
+function addressSection(out){
+  gformSubscribe();
+  out.push(head('Addresses for invites',S.gformToken&&S.gform?[smallBtn('Copy link',function(){ copy(gformLink(),'Link copied. Send it to your guests.'); })]:[]));
+  if(!S.gformToken){ out.push(el('p',{class:'empty',text:'Create a link to send to your guests. It opens a simple page where they type their postal address. They cannot see your guest list or anything else.'}),
+    el('button',{class:'btn small',type:'button',style:'align-self:flex-start',text:'Create address form',onclick:gformEdit})); return; }
+  if(!S.gform){ out.push(el('p',{class:'empty',text:'Loading the address form…'})); return; }
+  var f=S.gform;
+  out.push(el('div',{class:'panel'},[el('span',{class:'linkbox',text:gformLink()}),
+    el('span',{class:'meta',text:f.open?'Open: guests with the link can send their address.':'Closed: the link shows a "closed" message and accepts nothing.'}),
+    el('div',{class:'slabrow'},[smallBtn('Edit wording',gformEdit,true),
+      smallBtn(f.open?'Stop accepting replies':'Reopen the form',function(){ save(gformRef().update({open:!f.open})); },true),
+      S.gsubs.length?smallBtn('Copy all addresses',function(){ copy(S.gsubs.map(addrText).join('\n\n'),'All addresses copied.'); },true):null])]));
+  if(S.gDenied){ out.push(el('p',{class:'empty',text:'This device is not cleared to read replies yet. Open Folia once on the device that created the form (it clears your other devices automatically), then come back here.'})); return; }
+  var subs=S.gsubs.slice().sort(function(a,b){ return String(b.created).localeCompare(String(a.created)); });
+  if(!subs.length){ out.push(el('p',{class:'empty',text:'No replies yet. They appear here as guests send them.'})); return; }
+  out.push(el('ul',{class:'list'},subs.map(function(x){
+    var linked=S.wguests.some(function(g){ return g.subId===x.id; }), del=el('button',{class:'x',type:'button'});
+    armDelete(del,'Delete',function(){ save(gformRef().collection('submissions').doc(x.id).delete()); });
+    return el('li',{class:'sub'},[
+      el('span',{class:'title',text:x.names||'No name'}),
+      el('span',{class:'addr',text:[x.line1,x.line2,[x.postcode,x.city].filter(Boolean).join(' '),x.region,x.country].filter(Boolean).join('\n')}),
+      (x.email||x.phone||x.note)?el('span',{class:'meta',text:[x.email,x.phone,x.note].filter(Boolean).join(' · ')}):null,
+      el('span',{class:'meta',text:'Sent '+shortDate(String(x.created||'').slice(0,10))}),
+      el('div',{class:'slabrow'},[smallBtn('Copy',function(){ copy(addrText(x),'Address copied.'); },true),
+        linked?el('span',{class:'chip',text:'In guest list'}):smallBtn('Add to guest list',function(){
+          save(col('wguests').add(stamp({name:x.names,from:[x.city,x.country].filter(Boolean).join(', '),side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:addrText(x).split('\n').slice(1).join('\n'),email:x.email||'',subId:x.id}))); },true),
+        del])]); })));
+  out.push(el('p',{class:'meta',style:'padding:0 4px',text:subs.length+(subs.length===1?' reply.':' replies.')}));
 }
 function wGuests(){
   var gc=guestCounts(S.wguests), out=[];
@@ -1574,6 +1665,7 @@ function wGuests(){
         el('span',{class:'title',text:g.name+(g.plus>0?' +'+g.plus:'')}),
         el('span',{class:'meta'},[el('i',{class:'dot '+(g.side==='B'?'b':g.side==='A'?'a':'ab')}),[g.side==='AB'?'Both sides':(g.side===S.me?'Your side':rawName(g.side)+"'s side"),g.diet,g.note].filter(Boolean).join(' · ')])]),
       el('span',{class:'from',text:g.from||''}),sel]); })));
+  addressSection(out);
   return out;
 }
 
@@ -1919,7 +2011,7 @@ function enter(hid){
     if(!s.exists&&s.metadata.fromCache) return;
     // The server says no household has this code: go back to the welcome screen instead of creating one by accident.
     if(!s.exists){ leave("That code doesn't match a household. Check it and try again."); return; }
-    S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); render();
+    S.settings=s.data(); S.settingsReady=true; settled(s.metadata); resolveMe(); ensureDevice(); render();
   },dead));
   S.unsubs.push(dref('cycleconf','main').onSnapshot({includeMetadataChanges:true},function(d){ S.cyconf=d.exists?d.data():null; render(); },dead));
   S.unsubs.push(dref('wedding','config').onSnapshot({includeMetadataChanges:true},function(d){ S.wconf=d.exists?d.data():{}; render(); },dead));
@@ -1934,7 +2026,7 @@ function enter(hid){
 // Forget the household on this phone only. Nothing is deleted from the database.
 function leave(why){
   S.unsubs.forEach(function(u){ try{u();}catch(e){} }); S.unsubs=[];
-  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null; S.wconf={}; S.wtasks=[]; S.wcats=[]; S.wcosts=[]; S.wguests=[]; S.wvendors=[]; S.wideas=[]; S.wmood=[]; S.wpal=null; S.moodSub=false; S.moodLoaded=false; S.moodGrid=null; S.moodSig='';
+  S.hid=null; S.root=null; S.me=null; S.settings=null; S.settingsReady=false; S.bills=[]; S.groc=[]; S.notes=[]; S.settles=[]; S.events=[]; S.trip=[]; S.tripsettle=[]; S.bcats=[]; S.bitems=[]; S.goals=[]; S.bconf={}; S.cycle=[]; S.cyconf=null; S.wconf={}; S.wtasks=[]; S.wcats=[]; S.wcosts=[]; S.wguests=[]; S.wvendors=[]; S.wideas=[]; S.wmood=[]; S.wpal=null; S.moodSub=false; S.moodLoaded=false; S.moodGrid=null; S.moodSig=''; S.gmeta=null; S.gform=null; S.gsubs=[]; S.gformSub=false; S.gformToken=null; S.gDenied=false; S.gListening=false; S.gUnsubs.forEach(function(u){ try{u();}catch(e){} }); S.gUnsubs=[]; S.devReg=false;
   try{ localStorage.removeItem('tab-hid'); localStorage.removeItem('tab-me'); }catch(e){}
   S.joinErr=why||''; S.creating=false; render();
 }
