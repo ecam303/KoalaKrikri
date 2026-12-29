@@ -121,7 +121,11 @@ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
   <div class="card" id="done" hidden>
     <h1 data-t="thanks"></h1>
     <p id="done-p"></p>
-    <button type="button" id="again" style="align-self:flex-start" data-t="again"></button>
+    <div class="row">
+      <button type="button" id="close" data-t="close"></button>
+      <button type="button" class="alt" id="again" data-t="again"></button>
+    </div>
+    <p class="muted" id="closed-p" data-t="closeHint" hidden></p>
   </div>
 </main>
 
@@ -152,7 +156,7 @@ var T={
   privacy:'Your details go only to the couple, for posting your invitation.',
   rvH:'Is this right?',rvP:'Check your details, then confirm to send them.',confirm:'Confirm and send',back:'Go back and change',sending:'Sending…',
   rName:'Name',rAddr:'Address',rEmail:'Email',rPhone:'Phone',rNote:'Note',
-  thanks:'Thank you',done:'We have your address, {n}. Your invitation will be on its way.',again:'Send another address',
+  thanks:'Thank you',done:'We have your address, {n}. Your invitation will be on its way.',again:'Send another address',close:'Close',closeHint:'All done. You can close this page now.',
   badLink:'This link is not complete',inactive:'This link is not active',askAgain:'Ask the couple to send you the link again.',
   closed:'This form is closed',closedP:'The couple are no longer collecting addresses here. Get in touch with them directly.',
   noOpen:'Could not open the form',noOpenP:'Check your connection and reload the page.',
@@ -166,7 +170,7 @@ var T={
   privacy:'Τα στοιχεία σας τα βλέπει μόνο το ζευγάρι, για να σας στείλει την πρόσκληση.',
   rvH:'Είναι σωστά;',rvP:'Ελέγξτε τα στοιχεία σας και πατήστε επιβεβαίωση για να σταλούν.',confirm:'Επιβεβαίωση και αποστολή',back:'Πίσω για αλλαγές',sending:'Αποστολή…',
   rName:'Όνομα',rAddr:'Διεύθυνση',rEmail:'Email',rPhone:'Τηλέφωνο',rNote:'Σημείωση',
-  thanks:'Ευχαριστούμε',done:'Λάβαμε τη διεύθυνσή σας, {n}. Η πρόσκλησή σας θα είναι σύντομα στον δρόμο.',again:'Αποστολή άλλης διεύθυνσης',
+  thanks:'Ευχαριστούμε',done:'Λάβαμε τη διεύθυνσή σας, {n}. Η πρόσκλησή σας θα είναι σύντομα στον δρόμο.',again:'Αποστολή άλλης διεύθυνσης',close:'Κλείσιμο',closeHint:'Ολοκληρώθηκε. Μπορείτε να κλείσετε τη σελίδα.',
   badLink:'Ο σύνδεσμος δεν είναι πλήρης',inactive:'Ο σύνδεσμος δεν είναι ενεργός',askAgain:'Ζητήστε από το ζευγάρι να σας στείλει ξανά τον σύνδεσμο.',
   closed:'Η φόρμα έχει κλείσει',closedP:'Το ζευγάρι δεν συγκεντρώνει πλέον διευθύνσεις εδώ. Επικοινωνήστε απευθείας μαζί τους.',
   noOpen:'Η φόρμα δεν άνοιξε',noOpenP:'Ελέγξτε τη σύνδεσή σας και ανανεώστε τη σελίδα.',
@@ -305,7 +309,11 @@ $('confirm').onclick=function(){
     errKey=(err&&err.code==='permission-denied')?'errClosed':'errSend'; $('f-err').textContent=t(errKey); $('f-err').hidden=false;
   }).then(function(){ btn.disabled=false; $('back').disabled=false; btn.textContent=t('confirm'); });
 };
-$('again').onclick=function(){ show('form'); $('names').focus(); };
+$('again').onclick=function(){ $('closed-p').hidden=true; show('form'); $('names').focus(); };
+// Close: a browser only lets a page close its own tab in some cases (a tab opened from a link in another app
+// usually can; one the guest opened or typed themselves cannot). So it is tried, and if the page is still here a
+// moment later, the guest is told they can close it themselves.
+$('close').onclick=function(){ try{ window.close(); }catch(e){} setTimeout(function(){ $('closed-p').hidden=false; },350); };
 paint();
 start();
 </script>
