@@ -312,6 +312,11 @@ textarea{min-height:180px;resize:vertical}
   .vbtn.yes[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
   .vbtn.no[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
   div.note{cursor:default}
+  .thumbs{display:flex;gap:6px;flex-wrap:wrap}
+  .thumb{width:64px;height:64px;padding:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .note .pinlink{padding:0}
+  .noteacts{display:flex;gap:8px;flex-wrap:wrap}
   .notemain{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:4px;width:100%}
   .swatch.match{box-shadow:0 0 0 3px var(--ok)}
   .pincap{display:flex;gap:6px;align-items:center;padding:6px 8px 4px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
@@ -737,8 +742,8 @@ function newCode(){
 function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); }
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
-  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='30';   // shown under Household, so two phones can be compared
+  bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
+var APP_VERSION='31';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1723,14 +1728,48 @@ function shrinkImage(file){
     img.src=url;
   });
 }
+// A picture is either stored in the database (data) or, when a website will not let its picture be
+// copied, shown straight from that website's address (url).
+function isPic(p){ return (typeof p.data==='string'&&p.data.indexOf('data:image/')===0)||(typeof p.url==='string'&&/^https:\/\//.test(p.url)); }
+function picSrc(p){ return (typeof p.data==='string'&&p.data.indexOf('data:image/')===0)?p.data:p.url; }
+function ideaOf(p){ return p.idea?(S.wideas.filter(function(x){ return x.id===p.idea; })[0]||null):null; }
+function picsOf(x){ return S.wmood.filter(function(p){ return p.idea===x.id&&isPic(p); }).sort(function(a,b){ return String(a.created).localeCompare(String(b.created)); }); }
+var IDEA2MOOD={Venue:'Venue',Food:'Food',Decor:'Flowers',Outfits:'Outfits'};   // idea label -> mood board label
+// Get a picture for a web link. Two free outside services are used, because a web page cannot read
+// other websites directly:
+//   1. api.microlink.io reads the page and reports its preview picture (the one shown when a link is shared);
+//   2. wsrv.nl fetches and resizes that picture in a way the browser is allowed to copy.
+// If step 2 is refused, the picture's own address is kept and shown from the original site instead.
+// Returns {data,w,h}, {url}, or null when the page offers no picture or the lookup fails.
+async function pictureFromLink(link){
+  var img=link;
+  if(!/\.(jpe?g|png|webp|gif|avif)([?#]|$)/i.test(link)){
+    try{ var r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(link)); var j=await r.json(); img=j&&j.data&&j.data.image&&j.data.image.url; }catch(e){ img=null; }
+    if(!img||!/^https?:\/\//i.test(img)) return null;
+  }
+  try{ var r2=await fetch('https://wsrv.nl/?url='+encodeURIComponent(img)+'&w=1000&h=1000&fit=inside&we&output=jpg&q=78');
+    if(!r2.ok) throw new Error('refused'); var b=await r2.blob(); if(!/^image\//.test(b.type)) throw new Error('not a picture');
+    return await shrinkImage(b);
+  }catch(e){ return /^https:\/\//i.test(img)?{url:img}:null; }
+}
+async function attachFromLink(x){
+  if(!x.link) return; S.moodBusy='Looking for a picture at '+linkHost(x.link)+'…'; renderWedding();
+  var pic=null; try{ pic=await pictureFromLink(x.link); }catch(e){}
+  S.moodBusy='';
+  if(!pic){ renderWedding(); toast('No picture could be taken from that link. Add one yourself with "Add picture".'); return; }
+  var doc=Object.assign({tag:IDEA2MOOD[x.tag]||'',note:'',idea:x.id,by:S.me,created:new Date().toISOString()},pic);
+  await save(col('wmood').add(doc)); renderWedding(); toast('Picture added from the link.');
+}
 async function addPictures(fileList){
   var files=[].slice.call(fileList||[]).filter(function(f){ return /^image\//.test(f.type); });
   if(!files.length){ toast('Those were not pictures. Choose image files such as JPG or PNG.'); return; }
-  var failed=0, tag=S.moodFilter!=='all'?S.moodFilter:'';
+  var target=S.moodTarget||null, tidea=target?(S.wideas.filter(function(x){ return x.id===target; })[0]||null):null; S.moodTarget=null;
+  var failed=0, tag=tidea?(IDEA2MOOD[tidea.tag]||''):(S.moodFilter!=='all'?S.moodFilter:'');
   for(var i=0;i<files.length;i++){
     S.moodBusy='Adding picture '+(i+1)+' of '+files.length+'…'; renderWedding();
     try{ var p=await shrinkImage(files[i]);
-      var doc={data:p.data,w:p.w,h:p.h,tag:tag,note:'',by:S.me,created:new Date().toISOString()}; doc['v'+S.me]=1;   // adding a picture counts as liking it
+      var doc={data:p.data,w:p.w,h:p.h,tag:tag,note:'',by:S.me,created:new Date().toISOString()};
+      if(tidea) doc.idea=tidea.id; else doc['v'+S.me]=1;   // a loose picture counts as liked by whoever added it; an idea's picture follows the idea's votes
       await save(col('wmood').add(doc));
     }catch(e){ failed++; }
   }
@@ -1787,16 +1826,17 @@ function cleanLink(v){
 }
 function linkHost(v){ try{ return new URL(v).hostname.replace(/^www\./,''); }catch(e){ return 'link'; } }
 function pinForm(p){
-  openForm({title:'Picture',image:p.data,note:theirNote(p),
+  var owner=ideaOf(p);
+  openForm({title:'Picture',image:picSrc(p),note:owner?('Part of the idea "'+owner.title+'". Likes and dislikes are shared with that idea, on the Ideas tab or under this picture on the board.'):theirNote(p),
     fields:[{id:'tag',label:'Label',type:'select',options:MTAGS,value:p.tag||''},{id:'note',label:'Caption (optional)',type:'text',value:p.note,max:120},
-      {id:'link',label:'Link (optional)',type:'text',value:p.link,max:500,placeholder:'www.example.com/page'}].concat(viewFields(p)),
+      {id:'link',label:'Link (optional)',type:'text',value:p.link,max:500,placeholder:'www.example.com/page'}].concat(owner?[]:viewFields(p)),
     onSave:function(v){ var link=cleanLink(v.link);
       if(link===null){ toast('That link was not saved because it is not a web address. Open the picture to try again.'); link=p.link||''; }
-      save(dref('wmood',p.id).update(viewValues(v,{tag:v.tag,note:v.note,link:link}))); },onDelete:function(){ save(dref('wmood',p.id).delete()); },deleteText:'Remove picture'});
+      var d={tag:v.tag,note:v.note,link:link}; save(dref('wmood',p.id).update(owner?d:viewValues(v,d))); },onDelete:function(){ save(dref('wmood',p.id).delete()); },deleteText:'Remove picture'});
 }
 function wMood(){
   moodSubscribe();
-  var out=[head('Mood board',[smallBtn('Add pictures',function(){ $('mood-file').click(); })])];
+  var out=[head('Mood board',[smallBtn('Add pictures',function(){ S.moodTarget=null; $('mood-file').click(); })])];
   var cols=(S.wpal&&S.wpal.colours)||[];
   out.push(el('div',{class:'swatches'},cols.map(function(c,i){ var st=voteState(c.vA,c.vB);
     return el('span',{class:'swatchbox'},[el('button',{class:'swatch'+(st==='match'?' match':''),type:'button',style:'background:'+safeHex(c.c),'aria-label':'Edit colour '+(c.n||c.c),onclick:function(){colourForm(i);}}),
@@ -1810,23 +1850,25 @@ function wMood(){
   var chipsRow=[['all','All labels']].concat(MTAGS.filter(function(t){ return t[0]&&used[t[0]]; }));
   if(chipsRow.length>1) out.push(el('div',{class:'chips'},chipsRow.map(function(f){ return el('button',{class:'chipbtn',type:'button','aria-pressed':S.moodFilter===f[0]?'true':'false',text:f[1],onclick:function(){ S.moodFilter=f[0]; renderWedding(); }}); })));
   out.push(vFilterRow('moodVF'));
-  var valid=S.wmood.filter(function(p){ return typeof p.data==='string'&&p.data.indexOf('data:image/')===0; });
-  var list=valid.filter(function(p){ return (S.moodFilter==='all'||p.tag===S.moodFilter)&&vPass(p,S.moodVF); })
+  var valid=S.wmood.filter(isPic);
+  function vsrc(p){ return ideaOf(p)||p; }   // whose votes count for this picture
+  var list=valid.filter(function(p){ return (S.moodFilter==='all'||p.tag===S.moodFilter)&&vPass(vsrc(p),S.moodVF); })
     .sort(function(a,b){ return String(b.created).localeCompare(String(a.created)); });
   if(!list.length) out.push(el('p',{class:'empty',text:'No pictures match these filters.'}));
   // The grid is rebuilt only when its contents really change. Other updates (a bill ticking over on the
   // other phone, say) reuse the same picture elements, so images never flash or reload.
-  var sig=S.me+'|'+S.moodFilter+'|'+S.moodVF+'|'+list.map(function(p){ return [p.id,p.tag||'',p.note||'',p.link||'',p.vA||0,p.vB||0,p.cA||'',p.cB||''].join(':'); }).join(',');
+  var sig=S.me+'|'+S.moodFilter+'|'+S.moodVF+'|'+list.map(function(p){ var o=vsrc(p), i=ideaOf(p); return [p.id,p.tag||'',p.note||'',p.link||'',o.vA||0,o.vB||0,o.cA||'',o.cB||'',i?i.title+'|'+(i.link||''):''].join(':'); }).join(',');
   if(sig!==S.moodSig||!S.moodGrid){ S.moodSig=sig;
     S.moodGrid=el('div',{class:'mood'},list.map(function(p){
-      return el('div',{class:'pin'+(voteState(p.vA,p.vB)==='match'?' match':'')},[
+      var idea=ideaOf(p), o=idea||p, link=cleanLink(p.link)||(idea&&cleanLink(idea.link))||'';
+      return el('div',{class:'pin'+(voteState(o.vA,o.vB)==='match'?' match':'')},[
         el('button',{class:'pinimg',type:'button','aria-label':'Open picture'+(p.note?': '+p.note:''),onclick:function(){pinForm(p);}},[
-          el('img',{src:p.data,alt:p.note||p.tag||'Mood board picture',width:p.w||null,height:p.h||null,loading:'lazy'}),vBadge(p)]),
-        el('span',{class:'pincap'},[el('i',{class:'dot '+(p.by==='B'?'b':'a')}),[p.tag,p.note].filter(Boolean).join(' · ')||('Added by '+nm(p.by==='B'?'B':'A').toLowerCase())]),
-        (p.link&&cleanLink(p.link))?el('a',{class:'pinlink',href:cleanLink(p.link),target:'_blank',rel:'noopener noreferrer',text:linkHost(p.link)+' ↗'}):null,
-        voteRow('wmood',p)]); })); }
+          el('img',{src:picSrc(p),alt:p.note||(idea&&idea.title)||p.tag||'Mood board picture',width:p.w||null,height:p.h||null,loading:'lazy',referrerpolicy:'no-referrer'}),vBadge(o)]),
+        el('span',{class:'pincap'},[el('i',{class:'dot '+(p.by==='B'?'b':'a')}),[idea?'Idea: '+idea.title:'',p.tag,p.note].filter(Boolean).join(' · ')||('Added by '+nm(p.by==='B'?'B':'A').toLowerCase())]),
+        link?el('a',{class:'pinlink',href:link,target:'_blank',rel:'noopener noreferrer',text:linkHost(link)+' ↗'}):null,
+        voteRow(idea?'wideas':'wmood',o)]); })); }
   if(list.length) out.push(S.moodGrid);
-  var both=valid.filter(function(p){ return voteState(p.vA,p.vB)==='match'; }).length;
+  var both=valid.filter(function(p){ var o=vsrc(p); return voteState(o.vA,o.vB)==='match'; }).length;
   out.push(el('p',{class:'meta',style:'padding:0 4px',text:'You both like '+both+' of '+valid.length+(valid.length===1?' picture':' pictures')+'. Pictures are saved at screen size, so keep your originals.'}));
   return out;
 }
@@ -1836,14 +1878,23 @@ var ITAGS=[['','No label'],['Venue','Venue'],['Food','Food and drink'],['Music',
 function ideaForm(x){
   openForm({title:x?'Edit idea':'Add idea',note:x?theirNote(x):null,
     fields:[{id:'title',label:'Title',type:'text',value:x?x.title:'',required:true,max:80},{id:'tag',label:'Label',type:'select',options:ITAGS,value:x?x.tag:''},
-      {id:'body',label:'Notes, links, details',type:'textarea',value:x?x.body:''}].concat(x?viewFields(x):[]),
-    onSave:function(v){ var d={title:v.title,tag:v.tag,body:v.body,updated:new Date().toISOString()};
-      if(x) save(dref('wideas',x.id).update(viewValues(v,d)));
-      else { d['v'+S.me]=1; save(col('wideas').add(stamp(d))); } },          // adding an idea counts as liking it
-    onDelete:x?function(){ save(dref('wideas',x.id).delete()); }:null,deleteText:'Delete idea'});
+      {id:'link',label:'Link (optional). Its picture is added to the mood board.',type:'text',value:x?x.link:'',max:500,placeholder:'www.example.com/page'},
+      {id:'body',label:'Notes and details',type:'textarea',value:x?x.body:''}].concat(x?viewFields(x):[]),
+    onSave:function(v){ var link=cleanLink(v.link);
+      if(link===null){ toast('That link was not saved because it is not a web address.'); link=x?(x.link||''):''; }
+      var d={title:v.title,tag:v.tag,body:v.body,link:link,updated:new Date().toISOString()};
+      if(x){ save(dref('wideas',x.id).update(viewValues(v,d)));
+        // A new or changed link fetches its picture, unless the idea already has pictures.
+        if(link&&link!==(x.link||'')&&!picsOf(x).length) attachFromLink(Object.assign({},x,d)); }
+      else { d['v'+S.me]=1; var ref=col('wideas').doc(); save(ref.set(stamp(d)));          // adding an idea counts as liking it
+        if(link) attachFromLink(Object.assign({id:ref.id},d)); } },
+    // Deleting an idea takes its pictures off the mood board too.
+    onDelete:x?function(){ picsOf(x).forEach(function(p){ save(dref('wmood',p.id).delete()); }); save(dref('wideas',x.id).delete()); }:null,deleteText:'Delete idea'});
 }
 function wIdeas(){
+  moodSubscribe();   // idea pictures live on the mood board, so its data is needed here too
   var out=[head('Ideas and notes',[smallBtn('Add idea',function(){ideaForm(null);})])];
+  if(S.moodBusy) out.push(el('p',{class:'empty',text:S.moodBusy}));
   if(!S.wideas.length){ out.push(el('p',{class:'empty',text:'Somewhere for venues you liked, songs, readings, colours, and things people have offered to help with. Each of you can mark every idea with a heart or a cross.'})); return out; }
   var used={}; S.wideas.forEach(function(x){ if(x.tag) used[x.tag]=1; });
   if(S.wfilter2&&S.wfilter2!=='all'&&!used[S.wfilter2]) S.wfilter2='all';
@@ -1858,6 +1909,11 @@ function wIdeas(){
       el('button',{class:'notemain',type:'button','aria-label':'Edit '+x.title,onclick:function(){ideaForm(x);}},[
         el('span',{class:'title',text:x.title}),x.body?el('span',{class:'body',text:x.body}):null,
         el('span',{class:'meta'},[x.tag?el('span',{class:'chip',text:(ITAGS.filter(function(t){return t[0]===x.tag;})[0]||['',x.tag])[1]}):null,nm(x.by==='B'?'B':'A')+' · '+shortDate(String(x.updated||'').slice(0,10))])]),
+      (function(){ var pics=picsOf(x); return pics.length?el('div',{class:'thumbs'},pics.slice(0,8).map(function(p){
+        return el('button',{class:'thumb',type:'button','aria-label':'Open picture',onclick:function(){pinForm(p);}},el('img',{src:picSrc(p),alt:'',loading:'lazy',referrerpolicy:'no-referrer'})); })):null; })(),
+      (x.link&&cleanLink(x.link))?el('a',{class:'pinlink',href:cleanLink(x.link),target:'_blank',rel:'noopener noreferrer',text:linkHost(x.link)+' ↗'}):null,
+      el('div',{class:'noteacts'},[smallBtn('Add picture',function(){ S.moodTarget=x.id; $('mood-file').click(); },true),
+        (x.link&&!picsOf(x).length)?smallBtn('Get picture from link',function(){ attachFromLink(x); },true):null]),
       voteRow('wideas',x)]); })));
   var both=S.wideas.filter(function(x){ return voteState(x.vA,x.vB)==='match'; }).length;
   out.push(el('p',{class:'meta',style:'padding:0 4px',text:'You both like '+both+' of '+S.wideas.length+(S.wideas.length===1?' idea.':' ideas.')}));
