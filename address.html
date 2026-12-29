@@ -21,6 +21,13 @@ main{width:100%;max-width:620px;min-height:100vh;display:flex;flex-direction:col
   padding:34% 9% 52%;                                   /* percentages of the width, matching the artwork's proportions */
   background:url(wed-top.jpg) top center/100% auto no-repeat,url(wed-bottom.jpg) bottom center/100% auto no-repeat,url(wed-mid.jpg) top center/100% auto repeat-y}
 @media (min-width:620px){main{padding:210px 56px 320px}}
+/* Laptops and desktops (wide, landscape): the wide artwork fills the whole window and stays put, with the form
+   in a column over its blank centre. The tall three-piece artwork above is then not used. */
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  body{background:#f4f4f2 url(wed-wide.jpg) center/cover no-repeat fixed}
+  main{max-width:520px;background:none;padding:6vh 0}
+  .card{background:rgba(247,247,245,.96);box-shadow:0 6px 30px rgba(20,31,82,.10)}
+}
 /* The form sits on a slightly see-through sheet, so the leaves show faintly at its edges but never behind the text. */
 .card{background:rgba(245,245,243,.93);border:1px solid var(--line);border-radius:14px;padding:22px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 1px 0 rgba(20,31,82,.05)}
 h1{font:700 30px/1.15 var(--display);margin:0;text-wrap:balance;color:var(--brand)}
