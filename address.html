@@ -58,6 +58,9 @@ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
 .lang{display:flex;justify-content:flex-end;gap:6px}
 .lang button{background:rgba(245,245,243,.93);color:var(--brand);border:1px solid var(--line);padding:6px 14px;font-size:14px}
 .lang button[aria-pressed="true"]{background:var(--brand) url(paper.jpg) 0 0/256px 128px;background-blend-mode:multiply;color:#fff;border-color:var(--brand)}
+.xrow{display:flex;gap:8px;align-items:center}.xrow input{flex:1 1 0;min-width:0;width:0}
+.xrow button{padding:8px 13px}
+#extra{display:flex;flex-direction:column;gap:8px}#extra:empty{display:none}
 .two.names{flex-wrap:nowrap}.two.names>*{flex:1 1 0;min-width:0}
 </style>
 </head>
@@ -83,6 +86,8 @@ button.alt{background:#fff;color:var(--brand);border:1px solid var(--brand)}
       <label for="last"><span data-t="last"></span><input id="last" maxlength="40" required autocomplete="family-name"></label>
     </div>
     <span class="muted hint" id="names-hint" style="font-size:13px;margin-top:-8px" data-t="hint" hidden></span>
+    <div id="extra"></div>
+    <button type="button" class="alt" id="add-guest" style="align-self:flex-start;padding:8px 16px;font-size:14px"></button>
     <label for="line1"><span data-t="line1"></span><input id="line1" maxlength="160" required autocomplete="address-line1"></label>
     <label for="line2"><span data-t="line2"></span><input id="line2" maxlength="160" autocomplete="address-line2"></label>
     <div class="two">
@@ -140,7 +145,7 @@ var GUESTS=[], FORM=null, pending=null, doneName='', stateKeys=['wait','waitP'],
    they wrote one. */
 var T={
  en:{wait:'One moment',waitP:'Opening the form.',
-  nameLong:'Your name, and anyone else at this address who is invited',name:'Your name',last:'Last name',
+  name:'First name',last:'Last name',addGuest:'+ Add another guest at this address',xFirst:'First name',xLast:'Last name',xRemove:'Remove this guest',
   hint:'Start typing, then pick your name from the list. If it is not there, type it in.',sugLabel:'Names on the guest list',
   line1:'Address line 1',line2:'Address line 2 (optional)',city:'Town or city',postcode:'Postcode',region:'State or region (optional)',country:'Country',
   email:'Email (optional)',phone:'Phone (optional)',note:'Anything we should know? (optional)',check:'Check my address',
@@ -154,7 +159,7 @@ var T={
   errClosed:'This form is no longer accepting addresses. Please contact the couple directly.',errSend:'That did not send. Check your connection and try again.',
   docTitle:'Send us your address'},
  el:{wait:'Μια στιγμή',waitP:'Η φόρμα ανοίγει.',
-  nameLong:'Το όνομά σας και όποιος άλλος είναι καλεσμένος σε αυτή τη διεύθυνση',name:'Το όνομά σας',last:'Επώνυμο',
+  name:'Όνομα',last:'Επώνυμο',addGuest:'+ Προσθήκη άλλου καλεσμένου σε αυτή τη διεύθυνση',xFirst:'Όνομα',xLast:'Επώνυμο',xRemove:'Αφαίρεση καλεσμένου',
   hint:'Αρχίστε να γράφετε και επιλέξτε το όνομά σας από τη λίστα. Αν δεν υπάρχει, γράψτε το.',sugLabel:'Ονόματα καλεσμένων',
   line1:'Διεύθυνση (οδός και αριθμός)',line2:'Διεύθυνση, 2η γραμμή (προαιρετικό)',city:'Πόλη',postcode:'Ταχ. κώδικας',region:'Νομός ή περιοχή (προαιρετικό)',country:'Χώρα',
   email:'Email (προαιρετικό)',phone:'Τηλέφωνο (προαιρετικό)',note:'Κάτι που πρέπει να γνωρίζουμε; (προαιρετικό)',check:'Έλεγχος στοιχείων',
@@ -176,7 +181,8 @@ function paint(){
   $('lang-en').setAttribute('aria-pressed',String(LANG==='en')); $('lang-el').setAttribute('aria-pressed',String(LANG==='el'));
   Array.prototype.forEach.call(document.querySelectorAll('[data-t]'),function(n){ n.textContent=t(n.getAttribute('data-t')); });
   $('state-h').textContent=t(stateKeys[0]); $('state-p').textContent=t(stateKeys[1]);
-  $('names-l').textContent=t(GUESTS.length?'name':'nameLong'); $('sug').setAttribute('aria-label',t('sugLabel'));
+  $('names-l').textContent=t('name'); $('sug').setAttribute('aria-label',t('sugLabel')); $('add-guest').textContent=t('addGuest');
+  Array.prototype.forEach.call(document.querySelectorAll('.xrow'),function(r){ var b=r.querySelectorAll('input'); b[0].placeholder=t('xFirst'); b[1].placeholder=t('xLast'); r.querySelector('button').setAttribute('aria-label',t('xRemove')); });
   if(FORM){ document.title=String(FORM.title||t('docTitle')); $('f-title').textContent=String(FORM.title||'');          // textContent: never treated as markup
     $('f-message').textContent=String((LANG==='el'&&FORM.messageEl)||FORM.message||''); }
   if(doneName) $('done-p').textContent=t('done').replace('{n}',doneName);
@@ -190,6 +196,19 @@ function show(id){ ['state','form','review','done'].forEach(function(x){ $(x).hi
 function say(h,p){ stateKeys=[h,p]; paint(); show('state'); }
 var token=(location.hash||'').slice(1).toUpperCase().replace(/[^A-Z0-9]/g,''), ref=null;
 
+// One line for a whole invitation, written the same way the couple's guest list writes it: "Sam Lee & Jo Lee".
+function labelOf(f,l,o){ var a=[[String(f||'').trim(),String(l||'').trim()].filter(Boolean).join(' ')].concat((o||[]).map(function(x){ return [String(x.n||'').trim(),String(x.l||'').trim()].filter(Boolean).join(' '); })).filter(Boolean);
+  return (a.length>1?a.slice(0,-1).join(', ')+' & '+a[a.length-1]:(a[0]||'')).replace(/\s+/g,' '); }
+// Further guests at the same address: a first and last name box each, with a remove button.
+function addExtra(n,l,focus){
+  if($('extra').children.length>=5) return;
+  var row=document.createElement('div'), a=document.createElement('input'), b=document.createElement('input'), x=document.createElement('button');
+  row.className='xrow'; a.maxLength=40; b.maxLength=40; a.value=n||''; b.value=l||''; a.placeholder=t('xFirst'); b.placeholder=t('xLast'); a.autocomplete='off'; b.autocomplete='off';
+  x.type='button'; x.className='alt'; x.textContent='✕'; x.setAttribute('aria-label',t('xRemove')); x.onclick=function(){ row.remove(); };
+  row.appendChild(a); row.appendChild(b); row.appendChild(x); $('extra').appendChild(row); if(focus) a.focus();
+}
+function extras(){ return Array.prototype.map.call($('extra').children,function(r){ var b=r.querySelectorAll('input'); return {n:b[0].value.trim(),l:b[1].value.trim()}; }).filter(function(o){ return o.n||o.l; }); }
+$('add-guest').onclick=function(){ addExtra('','',true); };
 function start(){
   if(token.length!==20||!window.firebase||!window.FIREBASE_CONFIG){ say('badLink','askAgain'); return; }
   firebase.initializeApp(window.FIREBASE_CONFIG);
@@ -204,7 +223,11 @@ function start(){
     FORM=f;
     // Names the couple chose to offer as suggestions (names only). With a list, the name box becomes a picker
     // and the browser's own autofill is turned off for it, so the two drop-downs do not sit on top of each other.
-    GUESTS=(Array.isArray(f.guests)?f.guests:[]).filter(function(n){ return typeof n==='string'&&n.trim(); }).slice(0,600);
+    // Each entry is one invitation: a main guest's first and last name, and any further guests on it, so that picking
+    // it can fill every name box. (Forms saved before this existed hold plain names; those fill the first-name box.)
+    GUESTS=(Array.isArray(f.guests)?f.guests:[]).map(function(x){
+      var g=typeof x==='string'?{f:x,l:'',o:[]}:{f:String(x&&x.f||''),l:String(x&&x.l||''),o:(Array.isArray(x&&x.o)?x.o:[]).map(function(o){ return typeof o==='string'?{n:o,l:''}:{n:String(o&&o.n||''),l:String(o&&o.l||'')}; })};
+      g.label=labelOf(g.f,g.l,g.o); return g; }).filter(function(g){ return g.label; }).slice(0,600);
     if(GUESTS.length){ $('names-hint').hidden=false; $('names').setAttribute('autocomplete','off'); $('names').setAttribute('role','combobox'); }
     paint(); show('form');
   }).catch(function(){ say('noOpen','noOpenP'); });
@@ -225,38 +248,37 @@ function fold(t){ t=String(t||'').toLowerCase(); try{ t=t.normalize('NFD').repla
 var sugAt=-1;
 function sugItems(){ return Array.prototype.slice.call($('sug').children); }
 function sugClose(){ $('sug').hidden=true; $('sug').textContent=''; sugAt=-1; $('names').setAttribute('aria-expanded','false'); $('names').removeAttribute('aria-activedescendant'); }
-function sugPick(n){ $('names').value=n; sugClose(); }
+function sugPick(g){ $('names').value=g.f; $('last').value=g.l; $('extra').textContent=''; g.o.forEach(function(o){ addExtra(o.n,o.l); }); sugClose(); }
 function sugMark(i){ var it=sugItems(); if(!it.length) return; sugAt=(i+it.length)%it.length;
   it.forEach(function(li,k){ li.setAttribute('aria-selected',k===sugAt?'true':'false'); }); $('names').setAttribute('aria-activedescendant',it[sugAt].id); it[sugAt].scrollIntoView({block:'nearest'}); }
 function sugShow(){
-  var q=fold($('names').value); sugClose(); if(!q||!GUESTS.length) return;
+  clearTimeout(blurT); var q=fold($('names').value); sugClose(); if(!q||!GUESTS.length) return;
   // Names that start with what was typed come first, then names where a later word (a surname, a partner) starts with it.
   var first=[], later=[];
-  GUESTS.forEach(function(n){ var f=fold(n); if(f===q&&n===$('names').value) return; if(f.indexOf(q)===0) first.push(n); else if(f.split(/[ &,\-]+/).some(function(w){ return w.indexOf(q)===0; })) later.push(n); });
+  GUESTS.forEach(function(g){ var f=fold(g.label); if(f.indexOf(q)===0) first.push(g); else if(f.split(/[ &,\-]+/).some(function(w){ return w.indexOf(q)===0; })) later.push(g); });
   var list=first.concat(later); if(!list.length) return;
-  list.forEach(function(n,i){ var li=document.createElement('li'); li.id='sug-'+i; li.setAttribute('role','option'); li.setAttribute('aria-selected','false'); li.textContent=n;
+  // Already picked and unchanged: nothing more to offer.
+  if(list.length===1&&list[0].f===$('names').value&&fold(labelOf($('names').value,$('last').value,extras()))===fold(list[0].label)) return;
+  list.forEach(function(g,i){ var li=document.createElement('li'); li.id='sug-'+i; li.setAttribute('role','option'); li.setAttribute('aria-selected','false'); li.textContent=g.label; li._g=g;
     li.addEventListener('pointerdown',function(e){ e.preventDefault(); });          // keep the keyboard open and the box focused
-    li.addEventListener('click',function(e){ e.preventDefault(); sugPick(n); $('last').focus(); }); $('sug').appendChild(li); });   // preventDefault on click: the list sits inside the name's label, which would pull focus back to the name box
+    li.addEventListener('click',function(e){ e.preventDefault(); sugPick(g); ($('last').value?$('line1'):$('last')).focus(); }); $('sug').appendChild(li); });   // preventDefault on click: the list sits inside the name's label, which would pull focus back to the name box
   $('sug').hidden=false; $('names').setAttribute('aria-expanded','true');
 }
 $('names').addEventListener('input',sugShow);
 $('names').addEventListener('focus',sugShow);
-$('names').addEventListener('blur',function(){ setTimeout(sugClose,120); });
+var blurT=0;   // the list closes shortly after the box loses focus; coming straight back to the box cancels that
+$('names').addEventListener('blur',function(){ blurT=setTimeout(sugClose,120); });
 $('names').addEventListener('keydown',function(e){
   if($('sug').hidden) return;
   if(e.key==='ArrowDown'){ e.preventDefault(); sugMark(sugAt+1); }
   else if(e.key==='ArrowUp'){ e.preventDefault(); sugMark(sugAt<0?-1:sugAt-1); }
-  else if(e.key==='Enter'&&sugAt>=0){ e.preventDefault(); sugPick(sugItems()[sugAt].textContent); }
+  else if(e.key==='Enter'&&sugAt>=0){ e.preventDefault(); sugPick(sugItems()[sugAt]._g); }
   else if(e.key==='Escape'){ sugClose(); }
 });
 
 /* ---- check, then confirm ----
    Nothing is sent when the form is submitted. The guest is shown what they typed and sends it with a second,
    separate button, so a wrong name picked from the list or a slip in the address is caught first. */
-// The name sent is "name + last name" in one line. If the name picked from the list already ends with that last
-// name ("Ross & Emily Geller" + "Geller"), it is not added a second time.
-function fullName(n,l){ n=String(n||'').trim().replace(/\s+/g,' '); l=String(l||'').trim().replace(/\s+/g,' '); if(!l||!n) return n;
-  var fn=fold(n), fl=fold(l); return (fn===fl||fn.slice(-fl.length-1)===' '+fl)?n:n+' '+l; }
 function rvRow(label,text){ if(!text) return; var dt=document.createElement('dt'), dd=document.createElement('dd'); dt.textContent=label; dd.textContent=text; $('rv').appendChild(dt); $('rv').appendChild(dd); }
 function review(){ var d=pending; $('rv').textContent='';
   rvRow(t('rName'),d.names); rvRow(t('rAddr'),[d.line1,d.line2,[d.postcode,d.city].filter(Boolean).join(' '),d.region,d.country].filter(Boolean).join('\n'));
@@ -265,10 +287,11 @@ $('form').addEventListener('submit',function(e){
   e.preventDefault(); sugClose();
   var d={created:new Date().toISOString()};
   FIELDS.forEach(function(k){ d[k]=$(k).value.trim(); });
-  d.names=fullName(d.names,$('last').value);
+  // All the names go as one line (the database accepts a single name field); the couple's app splits it again.
+  d.names=labelOf(d.names,$('last').value,extras()).slice(0,120);
   if(!d.names||!d.line1||!d.city||!d.country) return;
   // Typed by hand but the same as a listed name apart from capitals, accents, spacing or alphabet: use the listed spelling.
-  var hit=GUESTS.filter(function(n){ return fold(n)===fold(d.names); })[0]; if(hit) d.names=hit.slice(0,120);
+  var hit=GUESTS.filter(function(g){ return fold(g.label)===fold(d.names); })[0]; if(hit) d.names=hit.label.slice(0,120);
   pending=d; errKey=''; $('f-err').hidden=true; review();
   show('review'); $('confirm').focus();
 });
@@ -277,7 +300,7 @@ $('confirm').onclick=function(){
   var d=pending; if(!d) return;
   var btn=$('confirm'); btn.disabled=true; $('back').disabled=true; btn.textContent=t('sending'); errKey=''; $('f-err').hidden=true;
   ref.collection('submissions').add(d).then(function(){
-    doneName=d.names.split(/[,&]| and /)[0].trim(); pending=null; $('form').reset(); paint(); show('done');
+    doneName=d.names.split(/[,&]| and /)[0].trim(); pending=null; $('form').reset(); $('extra').textContent=''; paint(); show('done');
   }).catch(function(err){
     errKey=(err&&err.code==='permission-denied')?'errClosed':'errSend'; $('f-err').textContent=t(errKey); $('f-err').hidden=false;
   }).then(function(){ btn.disabled=false; $('back').disabled=false; btn.textContent=t('confirm'); });

@@ -769,7 +769,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,gf:{rsvp:'all',side:'all',from:'all',inv:'all',sort:'name'},bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='43';   // shown under Household, so two phones can be compared
+var APP_VERSION='44';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1672,7 +1672,10 @@ function gformSubscribe(){
 // The guests' page offers names to pick from as someone types. That page cannot read the household's data, so
 // the names (and nothing else about a guest) are copied onto the form itself, where the page can read them.
 // Any cleared device keeps the copy in step with the guest list; sorted plainly, so two devices write the same list.
-function gformNames(){ var seen={}, out=[]; S.wguests.forEach(function(g){ var n=guestLabel(g).trim().replace(/\s+/g,' ').slice(0,120), k=n.toLowerCase(); if(n&&!seen[k]){ seen[k]=1; out.push(n); } }); return out.sort().slice(0,600); }
+function gformNames(){ var seen={}, out=[]; S.wguests.forEach(function(g){ var n=guestLabel(g).trim().replace(/\s+/g,' ').slice(0,120), k=n.toLowerCase(); if(n&&!seen[k]){ seen[k]=1;
+    // f, l: the main guest's first and last name; o: further guests. The page uses these to fill each name box.
+    out.push({f:String(g.name||'').trim(),l:String(g.last||'').trim(),o:(Array.isArray(g.others)?g.others:[]).map(function(o){ return typeof o==='string'?{n:o.trim(),l:''}:{n:String(o&&o.n||'').trim(),l:String(o&&o.l||'').trim()}; }),k:k}); } });
+  return out.sort(function(a,b){ return a.k<b.k?-1:a.k>b.k?1:0; }).slice(0,600).map(function(x){ return {f:x.f,l:x.l,o:x.o}; }); }
 function gformSyncNames(){
   var f=S.gform; if(!f||!S.wguestsLoaded||!S.gformToken||(f.readers||[]).indexOf(S.uid)<0) return;
   var want=f.suggest===false?[]:gformNames(); if(JSON.stringify(want)!==JSON.stringify(f.guests||[])) save(gformRef().update({guests:want}));
@@ -1705,6 +1708,10 @@ function gformEdit(){
 var GR={'α':'a','β':'v','γ':'g','δ':'d','ε':'e','ζ':'z','η':'i','θ':'th','ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p','ρ':'r','σ':'s','ς':'s','τ':'t','υ':'y','φ':'f','χ':'ch','ψ':'ps','ω':'o'};
 function nameFold(t){ t=String(t||'').toLowerCase(); try{ t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,''); }catch(e){}
   return t.replace(/ου/g,'ou').replace(/μπ/g,'b').replace(/ντ/g,'d').replace(/γκ/g,'g').replace(/γγ/g,'ng').replace(/[α-ω]/g,function(c){ return GR[c]||c; }).replace(/\s+/g,' ').trim(); }
+// A reply carries every name on one line, "Sam Lee & Jo Lee" or "Sam Lee, Jo Lee & Alex Lee". This splits it back into
+// people, taking each person's final word as their last name. A single word stays a first name.
+function splitNames(t){ var parts=String(t||'').split(/\s*(?:,|&|\band\b)\s*/i).map(function(p){ return p.trim().replace(/\s+/g,' '); }).filter(Boolean);
+  if(!parts.length) parts=['']; return parts.map(function(p){ var w=p.split(' '); return w.length>1?{n:w.slice(0,-1).join(' '),l:w[w.length-1]}:{n:p,l:''}; }); }
 // If a reply's name is the guest's name with more after it ("Rosie" on the list, "Rosie C" in the reply), the extra
 // part is the last name the list was missing. Only for a single-name invitation that has no last name yet.
 function lastFrom(g,replyName){
@@ -1728,8 +1735,8 @@ function importReplies(){
       var near=S.wguests.filter(function(g){ if(g.subId||g.addr) return false; var gw=words(guestLabel(g)), g1=words(g.name); return starts(gw,rw)||starts(rw,gw)||starts(g1,rw); });
       if(near.length===1) same=near[0]; }
     if(same){ var u={addr:lines,subId:x.id}, ln=lastFrom(same,x.names); if(ln) u.last=ln; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
-    else save(dref('wguests','sub_'+x.id).set({name:x.names||'Guest',from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
-      sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()}));
+    else { var ppl=splitNames(x.names); save(dref('wguests','sub_'+x.id).set({name:ppl[0].n||'Guest',last:ppl[0].l,others:ppl.slice(1),from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
+      sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()})); }
   });
 }
 function addrText(x){ return [x.names,x.line1,x.line2,[x.postcode,x.city].filter(Boolean).join(' '),x.region,x.country].filter(Boolean).join('\n'); }
