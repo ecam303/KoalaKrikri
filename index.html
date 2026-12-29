@@ -759,7 +759,7 @@ function cleanCode(v){ return String(v).toUpperCase().replace(/[^A-Z0-9]/g,''); 
 function prettyCode(c){ return c.replace(/(.{5})(?=.)/g,'$1-'); }
 var S={phase:'boot',root:null,hid:null,creating:false,joinErr:'',unsubs:[],uid:null,me:null,settings:null,settingsReady:false,fresh:false,slow:false,
   bills:[],groc:[],notes:[],settles:[],events:[],trip:[],tripsettle:[],bcats:[],bitems:[],goals:[],bconf:{},cycle:[],cyconf:null,wconf:{},wtasks:[],wcats:[],wcosts:[],wguests:[],wvendors:[],wideas:[],wsub:null,wfilter:'all',wmood:[],wpal:null,moodSub:false,moodLoaded:false,moodFilter:'all',moodVF:'all',ideaVF:'all',moodBusy:'',moodGrid:null,moodSig:'',moodTarget:null,gmeta:null,gform:null,gsubs:[],gformSub:false,gformToken:null,gDenied:false,gUnsubs:[],devReg:false,wguestsLoaded:false,bud:null,editCat:null,editItem:null,editGoal:null,settleMode:'home',editTrip:null,rateReq:0,rateTouched:false,cal:null,tab:'bills',allHist:false,editBill:null,editNote:null,editEvent:null};
-var APP_VERSION='36';   // shown under Household, so two phones can be compared
+var APP_VERSION='37';   // shown under Household, so two phones can be compared
 var TABS=['bills','budget','groceries','calendar','trip','wedding','notes'];
 
 function ls(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){ return null; } }
@@ -1589,6 +1589,7 @@ function wBudget(){
 // and a count of extras who have no name yet. Shown together as "Sam & Jo" or "Sam, Jo & Alex".
 function guestLabel(g){ var a=[String(g.name||'')].concat(Array.isArray(g.others)?g.others:[]).filter(Boolean); return a.length>1?a.slice(0,-1).join(', ')+' & '+a[a.length-1]:(a[0]||''); }
 function guestForm(g){
+  var waiting=S.wguests.filter(function(o){ return !o.subId&&!o.addr&&(!g||o.id!==g.id); }).sort(function(a,b){ return guestLabel(a).localeCompare(guestLabel(b)); });
   openForm({title:g?'Edit guest':'Add guest',fields:[{id:'name',label:'Name',type:'text',value:g?g.name:'',required:true,max:60},
       {id:'others',label:'Guest',type:'more',addText:'Add another guest on this invitation',value:g&&g.others||[],max:60,limit:8,placeholder:'Second guest\'s name'},
       {id:'from',label:'Where from',type:'text',value:g?g.from:'',max:40,placeholder:'Athens'},
@@ -1597,8 +1598,16 @@ function guestForm(g){
       {id:'plus',label:'Extra people without a name yet (a plus-one, children)',type:'number',value:g?(g.plus||0):0},
       {id:'diet',label:'Dietary needs (optional)',type:'text',value:g?g.diet:'',max:80},{id:'note',label:'Note (optional)',type:'text',value:g?g.note:'',max:200},
       {id:'addr',label:'Postal address (optional)',type:'textarea',value:g?g.addr:''},{id:'email',label:'Email (optional)',type:'text',value:g?g.email:'',max:120},
-      {id:'phone',label:'Phone (optional)',type:'text',value:g?g.phone:'',max:40},{id:'sent',label:'Invitation',type:'select',options:[['','Not sent yet'],['1','Sent']],value:g&&g.sent?'1':''}],
-    onSave:function(v){ v.sent=v.sent==='1'; if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
+      {id:'phone',label:'Phone (optional)',type:'text',value:g?g.phone:'',max:40},{id:'sent',label:'Invitation',type:'select',options:[['','Not sent yet'],['1','Sent']],value:g&&g.sent?'1':''}]
+      // A guest who arrived through the address form under a name the list did not recognise can be joined to the
+      // guest they really are: the address and contact details move across and this extra entry is removed.
+      .concat(g&&g.subId&&g.id.indexOf('sub_')===0&&waiting.length?[{id:'same',label:'Same person as someone already on your list?',type:'select',value:'',
+        options:[['','No, this is a separate guest']].concat(waiting.map(function(o){ return [o.id,'Yes: '+guestLabel(o)]; }))}]:[]),
+    onSave:function(v){ v.sent=v.sent==='1'; var to=v.same; delete v.same;
+      if(g&&to){ var t=S.wguests.filter(function(o){ return o.id===to; })[0]; if(t){
+        var u={addr:v.addr,subId:g.subId,sent:v.sent||!!t.sent}; ['email','phone','from','diet','note'].forEach(function(k){ if(v[k]&&!t[k]) u[k]=v[k]; });
+        save(dref('wguests',t.id).update(u)); save(dref('wguests',g.id).delete()); return; } }
+      if(g) save(dref('wguests',g.id).update(v)); else save(col('wguests').add(stamp(v))); },
     // Removing a guest who came in through the address form removes their reply too, or it would re-add them.
     onDelete:g?function(){ if(g.subId&&S.gformToken) save(gformRef().collection('submissions').doc(g.subId).delete()); save(dref('wguests',g.id).delete()); }:null,deleteText:'Remove guest'});
 }
@@ -1676,6 +1685,14 @@ function importReplies(){
     if(S.wguests.some(function(g){ return g.subId===x.id||g.id==='sub_'+x.id; })) return;
     var lines=addrText(x).split('\n').slice(1).join('\n'), from=[x.city,x.country].filter(Boolean).join(', ');
     var same=S.wguests.filter(function(g){ return !g.subId&&(norm(guestLabel(g))===norm(x.names)||norm(g.name)===norm(x.names)); })[0];
+    // No exact match: a guest often picks their name and then adds to it ("Rosie" becomes "Rosie C"), or leaves part off.
+    // If exactly one guest still waiting for an address has a name that is the start of the reply's name (or the other
+    // way round), whole words only, it is taken to be them. Two or more candidates is a guess, so a new guest is made
+    // instead, and "Same person as" in that guest's form joins them by hand.
+    if(!same){ var words=function(t){ return norm(t).split(/[ ,&]+/).filter(function(w){ return w&&w!=='and'; }); }, rw=words(x.names);
+      var starts=function(a,b){ return a.length>0&&a.length<=b.length&&a.every(function(w,i){ return w===b[i]; }); };
+      var near=S.wguests.filter(function(g){ if(g.subId||g.addr) return false; var gw=words(guestLabel(g)), g1=words(g.name); return starts(gw,rw)||starts(rw,gw)||starts(g1,rw); });
+      if(near.length===1) same=near[0]; }
     if(same){ var u={addr:lines,subId:x.id}; if(x.email) u.email=x.email; if(x.phone) u.phone=x.phone; if(!same.from&&from) u.from=from; save(dref('wguests',same.id).update(u)); }
     else save(dref('wguests','sub_'+x.id).set({name:x.names||'Guest',from:from,side:'AB',rsvp:'todo',plus:0,diet:'',note:x.note||'',addr:lines,email:x.email||'',phone:x.phone||'',
       sent:false,subId:x.id,by:S.me,created:x.created||new Date().toISOString()}));
